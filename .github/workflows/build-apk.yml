@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,7 +18,18 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk BrushMaster.apk
       - uses: actions/upload-artifact@v4
         with:
           name: BrushMaster-apk
           path: app/build/outputs/apk/**/*.apk
+      - name: Publish APK as a GitHub Release (direct download link)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: BrushMaster build ${{ github.run_number }}
+          make_latest: true
+          files: BrushMaster.apk
+          body: |
+            Install on Android: download BrushMaster.apk on your phone, open it, and allow "install unknown apps" if asked.
