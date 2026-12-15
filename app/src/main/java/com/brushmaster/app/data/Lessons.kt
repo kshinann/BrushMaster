@@ -139,7 +139,9 @@ object Curriculum {
     private fun single(id: String, t: StrokeType, vararg pts: Pt) =
         Lesson(id, t.zh, "${t.en} stroke", t.pinyin, listOf(ModelStroke(t, pts.toList())))
 
-    val levels: List<Level> = listOf(
+    val levels: List<Level> by lazy { baseLevels + HskPack.levels }
+
+    private val baseLevels: List<Level> = listOf(
         Level(
             1, "Basic Strokes", "基本笔画 · Learn the 8 core brush movements",
             shapeTolerance = 0.13f, pressureTolerance = 0.40f,

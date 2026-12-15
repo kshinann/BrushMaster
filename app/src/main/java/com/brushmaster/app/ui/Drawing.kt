@@ -2,12 +2,14 @@ package com.brushmaster.app.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import com.brushmaster.app.data.ModelStroke
+import com.brushmaster.app.engine.BrushOutline
 import com.brushmaster.app.engine.Geometry
 import com.brushmaster.app.engine.InkSample
 import com.brushmaster.app.engine.PressureModel
@@ -28,6 +30,9 @@ object Palette {
     val TooHeavy = Color(0xFFD0402B)
     val Good = Color(0xFF3C8D5A)
     val Muted = Color(0xFF7A7265)
+    val InkPool = Color(0xFF000000)
+    val CanvasPaper = Color(0xFFFBF7EE)
+    val Fibre = Color(0x22A08C64)
 }
 
 /** Brush diameter in px at full pressure, relative to the canvas size. */
@@ -60,8 +65,10 @@ fun DrawScope.drawModelStroke(m: ModelStroke, color: Color, upTo: Float = 1f) {
 }
 
 /**
- * Draws the user's ink. Width reflects the pressure used. If [expected] is given, colours each
- * segment by pressure accuracy: blue = too light, red = too heavy, ink = on target.
+ * Draws the user's ink as a real brush mark: a pressure-shaped ribbon, darker pools where the brush slowed,
+ * and dry-brush (飞白) streaks on fast light movements.
+ * If [expected] is given, colours each segment by pressure accuracy instead:
+ * blue = too light, red = too heavy, ink = on target.
  */
 fun DrawScope.drawInk(samples: List<InkSample>, expected: ((Float) -> Float)? = null) {
     if (samples.isEmpty()) return
@@ -71,6 +78,29 @@ fun DrawScope.drawInk(samples: List<InkSample>, expected: ((Float) -> Float)? = 
         drawCircle(Palette.Ink, bw * PressureModel.widthFactor(samples[0].pressure) / 2, samples[0].p.toOffset(px))
         return
     }
+    if (expected != null) {
+        drawPressureMap(samples, expected)
+        return
+    }
+    val shape = BrushOutline.build(samples, bw / px) ?: return
+    val path = Path()
+    shape.outline.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x * px, p.y * px) else path.lineTo(p.x * px, p.y * px) }
+    path.close()
+    drawPath(path, Palette.Ink)
+    drawCircle(Palette.Ink, shape.startCap.second * px, shape.startCap.first.toOffset(px))
+    drawCircle(Palette.Ink, shape.endCap.second * px, shape.endCap.first.toOffset(px))
+    for ((c, strength) in shape.pools) {
+        drawCircle(Palette.InkPool.copy(alpha = 0.35f * strength), bw * 0.28f, c.toOffset(px))
+    }
+    for (d in shape.dryStreaks) {
+        drawLine(Palette.CanvasPaper.copy(alpha = 0.9f * d.strength), d.a.toOffset(px), d.b.toOffset(px),
+            (d.width * px).coerceAtLeast(1.5f), StrokeCap.Round)
+    }
+}
+
+private fun DrawScope.drawPressureMap(samples: List<InkSample>, expected: (Float) -> Float) {
+    val px = size.width
+    val bw = brushWidth(px)
     val total = Geometry.length(samples.map { it.p }).coerceAtLeast(1e-6f)
     var acc = 0f
     for (i in 1 until samples.size) {
@@ -78,16 +108,33 @@ fun DrawScope.drawInk(samples: List<InkSample>, expected: ((Float) -> Float)? = 
         val b = samples[i]
         acc += a.p.dist(b.p)
         val pr = (a.pressure + b.pressure) / 2f
-        val color = if (expected == null) Palette.Ink else {
-            val diff = pr - expected(acc / total)
-            when {
-                diff > 0.12f -> lerp(Palette.Ink, Palette.TooHeavy, ((diff - 0.12f) / 0.2f).coerceIn(0.35f, 1f))
-                diff < -0.12f -> lerp(Palette.Ink, Palette.TooLight, ((-diff - 0.12f) / 0.2f).coerceIn(0.35f, 1f))
-                else -> Palette.Ink
-            }
+        val diff = pr - expected(acc / total)
+        val color = when {
+            diff > 0.12f -> lerp(Palette.Ink, Palette.TooHeavy, ((diff - 0.12f) / 0.2f).coerceIn(0.35f, 1f))
+            diff < -0.12f -> lerp(Palette.Ink, Palette.TooLight, ((-diff - 0.12f) / 0.2f).coerceIn(0.35f, 1f))
+            else -> Palette.Ink
         }
         drawLine(color, a.p.toOffset(px), b.p.toOffset(px), bw * PressureModel.widthFactor(pr), StrokeCap.Round)
     }
+}
+
+/** Faint paper fibres, generated once per canvas (deterministic) for a rice-paper feel. */
+class PaperFibres(seed: Int = 7, count: Int = 260) {
+    val lines: List<Pair<Pt, Pt>> = run {
+        val r = java.util.Random(seed.toLong())
+        List(count) {
+            val x = r.nextFloat()
+            val y = r.nextFloat()
+            val len = 0.008f + r.nextFloat() * 0.03f
+            val ang = r.nextFloat() * Math.PI.toFloat()
+            Pt(x, y) to Pt(x + cos(ang) * len, y + sin(ang) * len)
+        }
+    }
+}
+
+fun DrawScope.drawPaper(fibres: PaperFibres) {
+    val px = size.width
+    for ((a, b) in fibres.lines) drawLine(Palette.Fibre, a.toOffset(px), b.toOffset(px), 1.2f, StrokeCap.Round)
 }
 
 /** Numbered start dot + direction arrow showing where and which way the next stroke goes. */

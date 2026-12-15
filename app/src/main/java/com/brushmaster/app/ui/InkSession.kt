@@ -107,7 +107,11 @@ class InkSession(
         rawPressures.add(rawP); rawSizes.add(rawSize)
 
         val p = if (source == InputSource.STYLUS) model.stylus(rawP) else model.finger(rawP, rawSize, speed)
-        current.add(InkSample(pt, p, t))
+        // Stylus tilt (radians from vertical) where the hardware reports it, e.g. S Pen on recent Galaxy devices.
+        val tilt = if (source == InputSource.STYLUS)
+            (if (h < 0) ev.getAxisValue(MotionEvent.AXIS_TILT, pi) else ev.getHistoricalAxisValue(MotionEvent.AXIS_TILT, pi, h))
+        else 0f
+        current.add(InkSample(pt, p, t, tilt))
         livePressure = p
         lastPt = pt
         lastT = t

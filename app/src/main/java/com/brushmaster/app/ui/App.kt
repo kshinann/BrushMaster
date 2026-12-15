@@ -52,6 +52,7 @@ sealed interface Screen {
     data object Progress : Screen
     data object Settings : Screen
     data object Calibrate : Screen
+    data object Badges : Screen
 }
 
 @Composable
@@ -69,7 +70,8 @@ fun BrushMasterApp() {
         Box(Modifier.fillMaxSize().background(Palette.Paper).statusBarsPadding().navigationBarsPadding()) {
             when (val s = stack.last()) {
                 Screen.Home -> HomeScreen(store, onLevel = { go(Screen.LevelDetail(it)) },
-                    onProgress = { go(Screen.Progress) }, onSettings = { go(Screen.Settings) })
+                    onProgress = { go(Screen.Progress) }, onSettings = { go(Screen.Settings) },
+                    onBadges = { go(Screen.Badges) }, onLesson = { go(Screen.Practice(it)) })
                 is Screen.LevelDetail -> LevelScreen(store, Curriculum.levels[s.number - 1],
                     onLesson = { go(Screen.Practice(it)) }, onBack = ::back)
                 is Screen.Practice -> PracticeScreen(store, s.lessonId, onBack = ::back,
@@ -77,13 +79,17 @@ fun BrushMasterApp() {
                 Screen.Progress -> ProgressScreen(store, onBack = ::back)
                 Screen.Settings -> SettingsScreen(store, onBack = ::back, onCalibrate = { go(Screen.Calibrate) })
                 Screen.Calibrate -> CalibrationScreen(store, onDone = ::back)
+                Screen.Badges -> BadgesScreen(store, onBack = ::back)
             }
         }
     }
 }
 
 @Composable
-fun HomeScreen(store: ProgressStore, onLevel: (Int) -> Unit, onProgress: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(
+    store: ProgressStore, onLevel: (Int) -> Unit, onProgress: () -> Unit, onSettings: () -> Unit,
+    onBadges: () -> Unit, onLesson: (String) -> Unit,
+) {
     store.version // recompose on changes
     val totalStars = Curriculum.levels.sumOf { store.levelStars(it) }
     val maxStars = Curriculum.levels.sumOf { it.maxStars }
@@ -109,6 +115,7 @@ fun HomeScreen(store: ProgressStore, onLevel: (Int) -> Unit, onProgress: () -> U
                 }
             }
         }
+        item { DailyCard(store, onLesson = onLesson, onBadges = onBadges) }
         items(Curriculum.levels) { level -> LevelCard(store, level) { onLevel(level.number) } }
     }
 }

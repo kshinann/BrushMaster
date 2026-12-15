@@ -86,6 +86,15 @@ fun SettingsScreen(store: ProgressStore, onBack: () -> Unit, onCalibrate: () -> 
             )
 
             Spacer(Modifier.height(16.dp))
+            Text("Daily goal", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(3, 5, 10, 20).forEach { g ->
+                    FilterChip(selected = store.dailyGoal == g, onClick = { store.dailyGoal = g }, label = { Text("$g a day") })
+                }
+            }
+            Text("Practices per day. The daily challenge counts double.", fontSize = 12.sp, color = Palette.Muted)
+
+            Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Stroke order hints", fontWeight = FontWeight.Bold)
@@ -106,6 +115,15 @@ fun SettingsScreen(store: ProgressStore, onBack: () -> Unit, onCalibrate: () -> 
             OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Reset all progress", color = Palette.TooHeavy)
             }
+            Spacer(Modifier.height(20.dp))
+            Text("About", fontWeight = FontWeight.Bold)
+            Text(
+                "BrushMaster works fully offline. HSK character stroke data comes from Make Me a Hanzi " +
+                        "(hanzi-writer-data), derived from fonts by Arphic Technology, used under the Arphic Public License " +
+                        "(included in the app as ARPHICPL.TXT).",
+                fontSize = 12.sp, color = Palette.Muted
+            )
+            Spacer(Modifier.height(24.dp))
         }
     }
     if (confirmReset) {

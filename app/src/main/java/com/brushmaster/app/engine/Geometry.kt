@@ -13,7 +13,7 @@ data class Pt(val x: Float, val y: Float) {
 }
 
 /** One sampled point of the user's stroke: position, pressure 0..1 and timestamp. */
-data class InkSample(val p: Pt, val pressure: Float, val tMillis: Long)
+data class InkSample(val p: Pt, val pressure: Float, val tMillis: Long, val tilt: Float = 0f)
 
 object Geometry {
 

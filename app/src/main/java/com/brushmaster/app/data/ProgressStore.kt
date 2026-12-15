@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.brushmaster.app.engine.AttemptResult
+import com.brushmaster.app.engine.Badge
+import com.brushmaster.app.engine.Motivation
+import com.brushmaster.app.engine.MotivationStats
 import com.brushmaster.app.engine.Calibration
 import com.brushmaster.app.engine.InputMode
 import com.brushmaster.app.engine.PracticeMode
@@ -24,7 +27,16 @@ data class Attempt(
     val time: Long,
 )
 
-/** Saves best scores, attempt history and settings in SharedPreferences. */
+/** What changed after recording an attempt — shown on the result panel. */
+data class RecordOutcome(
+    val newBadges: List<Badge>,
+    val challengeCompleted: Boolean,
+    val todayCount: Int,
+    val dailyGoal: Int,
+    val goalJustReached: Boolean,
+)
+
+/** Saves best scores, attempt history, daily practice counts and settings in SharedPreferences. */
 class ProgressStore(context: Context) {
     private val prefs = context.getSharedPreferences("brushmaster", Context.MODE_PRIVATE)
 
@@ -52,7 +64,49 @@ class ProgressStore(context: Context) {
         return levelStars(prev) >= starsToUnlock(level)
     }
 
-    fun record(r: AttemptResult) {
+    // ---------- daily goal, streak, challenge, badges ----------
+    fun today(): Long = java.time.LocalDate.now().toEpochDay()
+
+    fun days(): Map<Long, Int> {
+        val o = JSONObject(prefs.getString("days", null) ?: "{}")
+        return o.keys().asSequence().associate { it.toLong() to o.optInt(it) }
+    }
+
+    var dailyGoal: Int
+        get() = prefs.getInt("daily_goal", Motivation.DEFAULT_DAILY_GOAL)
+        set(v) { prefs.edit().putInt("daily_goal", v).apply(); changed() }
+
+    fun todayCount(): Int = days()[today()] ?: 0
+    fun streak(): Int = Motivation.currentStreak(days(), today())
+    fun bestStreak(): Int = Motivation.bestStreak(days())
+
+    fun dailyChallengeId(): String? = Motivation.dailyChallenge(
+        Curriculum.levels.filter { isUnlocked(it) }.flatMap { l -> l.lessons.map { it.id } }, today()
+    )
+    fun challengeDoneToday(): Boolean = prefs.getBoolean("challenge_${today()}", false)
+
+    fun stats(): MotivationStats {
+        val a = attempts()
+        val all = Curriculum.levels.flatMap { it.lessons }
+        return MotivationStats(
+            attempts = a.size,
+            maxStars = all.maxOfOrNull { bestStars(it.id) } ?: 0,
+            goalReachedOnce = prefs.getBoolean("goal_hit", false),
+            bestStreak = bestStreak(),
+            bestPressureScore = a.maxOfOrNull { it.pressure } ?: 0,
+            basicStrokesStarred = Curriculum.levels[0].lessons.count { bestStars(it.id) > 0 },
+            memoryThreeStars = a.any { it.mode == PracticeMode.MEMORY && it.stars >= 3 },
+            yongStars = bestStars("c_yong"),
+            hskStarred = all.count { it.id.startsWith("h_") && bestStars(it.id) > 0 },
+        )
+    }
+
+    fun earnedBadges(): Set<Badge> = Motivation.earned(stats())
+
+    fun record(r: AttemptResult): RecordOutcome {
+        val badgesBefore = earnedBadges()
+        val day = today()
+        val isChallenge = r.lessonId == dailyChallengeId() && r.stars >= 1 && !challengeDoneToday()
         val e = prefs.edit()
         if (r.stars > bestStars(r.lessonId)) e.putInt("stars_${r.lessonId}", r.stars)
         if (r.total > bestScore(r.lessonId)) e.putInt("score_${r.lessonId}", r.total)
@@ -68,8 +122,20 @@ class ProgressStore(context: Context) {
             for (i in arr.length() - 500 until arr.length()) n.put(arr.get(i))
         } else arr
         e.putString("attempts", trimmed.toString())
+        // daily count (the daily challenge counts double, once per day)
+        val daysObj = JSONObject(prefs.getString("days", null) ?: "{}")
+        val before = daysObj.optInt(day.toString(), 0)
+        val after = before + if (isChallenge) 2 else 1
+        daysObj.put(day.toString(), after)
+        e.putString("days", daysObj.toString())
+        if (isChallenge) e.putBoolean("challenge_$day", true)
+        val goal = dailyGoal
+        val justReached = before < goal && after >= goal
+        if (after >= goal) e.putBoolean("goal_hit", true)
         e.apply()
         changed()
+        val newBadges = (earnedBadges() - badgesBefore).toList()
+        return RecordOutcome(newBadges, isChallenge, after, goal, justReached)
     }
 
     fun attempts(): List<Attempt> {
@@ -86,7 +152,7 @@ class ProgressStore(context: Context) {
     }
 
     fun resetProgress() {
-        val keep = listOf("input_mode", "sensitivity", "hints", "cal")
+        val keep = listOf("input_mode", "sensitivity", "hints", "cal", "daily_goal", "unlock_all")
         val e = prefs.edit()
         prefs.all.keys.filter { k -> keep.none { k.startsWith(it) } }.forEach { e.remove(it) }
         e.apply()

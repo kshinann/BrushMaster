@@ -28,7 +28,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.brushmaster.app.data.Curriculum
 import com.brushmaster.app.data.Lesson
 import com.brushmaster.app.data.ProgressStore
+import com.brushmaster.app.data.RecordOutcome
 import com.brushmaster.app.engine.AttemptResult
 import com.brushmaster.app.engine.Geometry
 import com.brushmaster.app.engine.InputSource
@@ -71,6 +76,11 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
     var mode by remember(lessonId) { mutableStateOf(PracticeMode.TRACE) }
     var attemptKey by remember(lessonId) { mutableIntStateOf(0) }
     var result by remember(lessonId, mode, attemptKey) { mutableStateOf<AttemptResult?>(null) }
+    var outcome by remember(lessonId, mode, attemptKey) { mutableStateOf<RecordOutcome?>(null) }
+    val context = LocalContext.current
+    val speaker = remember { Speaker(context) }
+    DisposableEffect(Unit) { onDispose { speaker.shutdown() } }
+    val isChallenge = store.dailyChallengeId() == lessonId
     var heatmap by remember { mutableStateOf(true) }
     var memoryCountdown by remember(lessonId, mode, attemptKey) { mutableIntStateOf(if (mode == PracticeMode.MEMORY) 4 else 0) }
     val session = remember(lessonId, mode, attemptKey) {
@@ -79,6 +89,7 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
     val demo = remember(lessonId) { Animatable(-1f) }
     val scope = rememberCoroutineScope()
     var canvasPx by remember { mutableStateOf(0f) }
+    val fibres = remember { PaperFibres() }
 
     LaunchedEffect(lessonId, mode, attemptKey) {
         if (mode == PracticeMode.MEMORY) {
@@ -90,7 +101,7 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
     fun evaluate() {
         val r = Scorer.score(lesson, level, session.strokes.toList(), mode)
         result = r
-        store.record(r)
+        outcome = store.record(r)
     }
 
     val nextStroke = session.strokes.size
@@ -100,7 +111,21 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
 
     // Scrolling is paused while the brush is on the paper so strokes never move the page.
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = session.current.isEmpty())) {
-        Header("${lesson.glyph}  ${lesson.pinyin}", "${lesson.meaning} · ${lesson.strokes.size} stroke${if (lesson.strokes.size > 1) "s" else ""}", onBack = onBack) {
+        Header(
+            "${lesson.glyph}  ${lesson.pinyin}",
+            "${lesson.meaning} · ${lesson.strokes.size} stroke${if (lesson.strokes.size > 1) "s" else ""}" +
+                    if (isChallenge) " · 每日挑战 daily challenge" else "",
+            onBack = onBack
+        ) {
+            TextButton(onClick = {
+                if (!speaker.speak(lesson.glyph)) {
+                    Toast.makeText(
+                        context,
+                        "No Chinese voice found. Add one in Settings → Text-to-speech → Google TTS → Install voice data → Chinese.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }) { Text("🔊", fontSize = 20.sp) }
             Stars(store.bestStars(lesson.id))
             Spacer(Modifier.width(8.dp))
         }
@@ -137,7 +162,7 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
             Box(
                 Modifier.weight(1f).aspectRatio(1f)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFFFBF7EE))
+                    .background(Palette.CanvasPaper)
                     .onSizeChanged { canvasPx = it.width.toFloat() }
                     .pointerInteropFilter { ev ->
                         session.handle(ev, canvasPx) {
@@ -146,6 +171,7 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
                     }
             ) {
                 Canvas(Modifier.fillMaxSize()) {
+                    drawPaper(fibres)
                     drawRiceGrid()
                     val showModel = when (mode) {
                         PracticeMode.TRACE -> true
@@ -230,8 +256,9 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
             }
         } else {
             ResultPanel(
-                finished, lesson, heatmap,
+                finished, lesson, heatmap, outcome,
                 onToggleHeatmap = { heatmap = !heatmap },
+                onShare = { ShareCard.share(context, lesson, session.strokes.toList(), finished) },
                 onRetry = { attemptKey++ },
                 onNext = nextLessonId(store, lesson)?.let { id -> { onNext(id) } }
             )
@@ -273,8 +300,8 @@ fun PressureMeter(pressure: Float, target: Float?, modifier: Modifier = Modifier
 
 @Composable
 private fun ResultPanel(
-    r: AttemptResult, lesson: Lesson, heatmap: Boolean,
-    onToggleHeatmap: () -> Unit, onRetry: () -> Unit, onNext: (() -> Unit)?,
+    r: AttemptResult, lesson: Lesson, heatmap: Boolean, outcome: RecordOutcome?,
+    onToggleHeatmap: () -> Unit, onShare: () -> Unit, onRetry: () -> Unit, onNext: (() -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -292,6 +319,7 @@ private fun ResultPanel(
                 )
             }
         }
+        outcome?.let { OutcomeBanner(it) }
         val bias = r.avgPressureBias
         if (abs(bias) > 0.1f) {
             Text(
@@ -314,7 +342,8 @@ private fun ResultPanel(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Retry") }
-            if (onNext != null) Button(onClick = onNext, modifier = Modifier.weight(1f)) { Text("Next lesson →") }
+            OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) { Text("Share") }
+            if (onNext != null) Button(onClick = onNext, modifier = Modifier.weight(1f)) { Text("Next →") }
         }
 
         Spacer(Modifier.height(10.dp))
