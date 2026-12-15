@@ -2,6 +2,18 @@
 
 Kotlin + Jetpack Compose. Min Android 8.0 (API 26), target API 35.
 
+## New in 2.0 (phases 2 and 3)
+- **Learners**: several profiles on one device, each with their own progress. **Kids mode**: bigger text, panda feedback, sticker book, stars 10 points easier.
+- **Teacher mode** (PIN): class overview, assign homework, switch kids mode, remove learners, export a class report (CSV).
+- **Portfolio**: first and best attempt of every character, then-and-now comparison, **stroke replay** at real speed.
+- **Library**: write any of 9,534 characters offline, with pinyin and meanings (CC-CEDICT, CC BY-SA 4.0).
+- **Words & idioms**: 38 words and 成语, or type your own; practise character by character and share the whole word.
+- **Free writing**: rice / field / blank / red couplet paper, 1–4 characters, caption, seal and sharing.
+- **Review**: spaced repetition brings back weak characters (1, 3, 7, 14, 30 days).
+- **Brush angle**: with a tilt-sensing stylus, advice to keep centre-tip (中锋).
+- **Accessibility**: left-handed layout, larger text, colour-blind-friendly colours.
+- Not included: running (行书) and clerical (隶书) script — no open stroke data exists for them yet.
+
 ## New in 1.1 (phase 1)
 - **Real brush ink**: tapered ribbon strokes, ink pools where you slow down, dry-brush (飞白) streaks on fast light strokes, stylus tilt widens the brush, rice-paper texture.
 - **Daily goal + streak + 12 badges + daily challenge** (counts double).
@@ -10,7 +22,7 @@ Kotlin + Jetpack Compose. Min Android 8.0 (API 26), target API 35.
 - **Share** your character as a paper card with a red seal, score and date.
 
 ## Features
-- **6 levels, 63 lessons**: 8 basic strokes (永字八法 movements) → 一 二 三 十 人 大 → 口 日 中 山 木 小 → 王 天 永.
+- **6 levels, 63 lessons** (plus 9,534 characters in the library): 8 basic strokes (永字八法 movements) → 一 二 三 十 人 大 → 口 日 中 山 木 小 → 王 天 永.
   Each level needs 50% of the previous level's stars to unlock.
 - **3 practice modes**: 描红 Trace (faded model + numbered start/arrow hints), 临摹 Copy (model beside the grid), 默写 Memory (4-second preview).
 - **Pressure sensitivity**
