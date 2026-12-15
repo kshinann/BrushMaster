@@ -238,6 +238,12 @@ object Curriculum {
         ),
     )
 
-    fun lessonById(id: String): Lesson? = levels.flatMap { it.lessons }.firstOrNull { it.id == id }
-    fun levelOf(lessonId: String): Level? = levels.firstOrNull { l -> l.lessons.any { it.id == lessonId } }
+    fun lessonById(id: String): Lesson? =
+        levels.flatMap { it.lessons }.firstOrNull { it.id == id } ?: CharacterLibrary.lessonById(id)
+
+    fun levelOf(lessonId: String): Level? =
+        levels.firstOrNull { l -> l.lessons.any { it.id == lessonId } }
+            ?: if (lessonId.startsWith("x_")) CharacterLibrary.freeLevel else null
+
+    fun isInCurriculum(lessonId: String) = levels.any { l -> l.lessons.any { it.id == lessonId } }
 }

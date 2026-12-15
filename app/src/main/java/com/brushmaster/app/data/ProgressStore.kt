@@ -37,8 +37,16 @@ data class RecordOutcome(
 )
 
 /** Saves best scores, attempt history, daily practice counts and settings in SharedPreferences. */
-class ProgressStore(context: Context) {
-    private val prefs = context.getSharedPreferences("brushmaster", Context.MODE_PRIVATE)
+class ProgressStore(
+    context: Context,
+    val profileId: String = "default",
+    val kidsMode: Boolean = false,
+    val profileName: String = "Me",
+) {
+    /** This learner's progress. */
+    private val prefs = context.getSharedPreferences(Profiles.prefsName(profileId), Context.MODE_PRIVATE)
+    /** Device-wide settings (input, calibration, accessibility) shared by all learners. */
+    private val global = context.getSharedPreferences("brushmaster", Context.MODE_PRIVATE)
 
     /** Bumped on every change so Compose screens re-read data. */
     var version by mutableIntStateOf(0)
@@ -152,25 +160,117 @@ class ProgressStore(context: Context) {
     }
 
     fun resetProgress() {
-        val keep = listOf("input_mode", "sensitivity", "hints", "cal", "daily_goal", "unlock_all")
+        clearProgress(prefs)
+        changed()
+    }
+
+    companion object {
+        private val DEVICE_KEYS = listOf("input_mode", "sensitivity", "hints", "cal", "daily_goal", "unlock_all", "a11y_")
+
+        /** Removes progress but keeps device settings (the default profile shares its file with them). */
+        fun clearProgress(p: android.content.SharedPreferences) {
+            val e = p.edit()
+            p.all.keys.filter { k -> DEVICE_KEYS.none { k.startsWith(it) } }.forEach { e.remove(it) }
+            e.apply()
+        }
+
+        val STICKERS = listOf("🐼", "🐉", "🐯", "🦁", "🐰", "🦊", "🐨", "🐸", "🐧", "🦄", "🐳", "🦋",
+            "🌸", "🍑", "🏮", "🎋", "🧧", "🥟", "🍵", "🌈", "🚀", "🎨", "🏆", "👑")
+    }
+
+    // ---------- portfolio (first and best attempt per lesson) ----------
+    fun savePortfolio(lessonId: String, strokes: List<List<com.brushmaster.app.engine.InkSample>>, score: Int) {
+        val enc = com.brushmaster.app.engine.InkCodec.encode(strokes)
+        val now = System.currentTimeMillis()
         val e = prefs.edit()
-        prefs.all.keys.filter { k -> keep.none { k.startsWith(it) } }.forEach { e.remove(it) }
+        if (!prefs.contains("pf_first_$lessonId")) e.putString("pf_first_$lessonId", "$score|$now|$enc")
+        val best = prefs.getString("pf_best_$lessonId", null)?.substringBefore('|')?.toIntOrNull() ?: -1
+        if (score >= best) e.putString("pf_best_$lessonId", "$score|$now|$enc")
         e.apply()
         changed()
     }
 
+    data class PortfolioPiece(val lessonId: String, val score: Int, val time: Long, val strokes: List<List<com.brushmaster.app.engine.InkSample>>)
+
+    private fun piece(key: String, lessonId: String): PortfolioPiece? {
+        val v = prefs.getString(key, null) ?: return null
+        val parts = v.split('|', limit = 3)
+        if (parts.size < 3) return null
+        return PortfolioPiece(lessonId, parts[0].toIntOrNull() ?: 0, parts[1].toLongOrNull() ?: 0L,
+            com.brushmaster.app.engine.InkCodec.decode(parts[2]))
+    }
+
+    fun portfolioBest(lessonId: String) = piece("pf_best_$lessonId", lessonId)
+    fun portfolioFirst(lessonId: String) = piece("pf_first_$lessonId", lessonId)
+    fun portfolioIds(): List<String> = prefs.all.keys.filter { it.startsWith("pf_best_") }.map { it.removePrefix("pf_best_") }
+        .sortedByDescending { portfolioBest(it)?.time ?: 0L }
+
+    // ---------- review (spaced repetition) ----------
+    fun reviewDue(): List<com.brushmaster.app.engine.Review.Item> =
+        com.brushmaster.app.engine.Review.due(attempts().map { it.lessonId to (it.total to it.time) }, System.currentTimeMillis())
+
+    // ---------- homework assigned by the teacher ----------
+    data class Homework(val lessonId: String, val assignedAt: Long, val done: Boolean)
+
+    fun homework(): List<Homework> {
+        val arr = JSONArray(prefs.getString("homework", null) ?: "[]")
+        val a = attempts()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.optString("l")
+            val at = o.optLong("at")
+            Homework(id, at, a.any { it.lessonId == id && it.time >= at && it.stars >= 1 })
+        }
+    }
+
+    fun assignHomework(ids: List<String>) {
+        val now = System.currentTimeMillis()
+        val keep = homework().filter { it.lessonId !in ids && !it.done }
+        val arr = JSONArray()
+        keep.forEach { arr.put(JSONObject().put("l", it.lessonId).put("at", it.assignedAt)) }
+        ids.forEach { arr.put(JSONObject().put("l", it).put("at", now)) }
+        prefs.edit().putString("homework", arr.toString()).apply()
+        changed()
+    }
+
+    fun clearHomework() { prefs.edit().remove("homework").apply(); changed() }
+
+    // ---------- kids stickers ----------
+    fun stickers(): List<String> = (prefs.getString("stickers", null) ?: "").split(' ').filter { it.isNotBlank() }
+
+    /** Awards a new sticker for a 3-star result in kids mode; returns it, or null. */
+    fun awardSticker(stars: Int): String? {
+        if (!kidsMode || stars < 3) return null
+        val have = stickers()
+        val next = STICKERS.firstOrNull { it !in have } ?: return null
+        prefs.edit().putString("stickers", (have + next).joinToString(" ")).apply()
+        changed()
+        return next
+    }
+
+    // ---------- accessibility (device-wide) ----------
+    var leftHanded: Boolean
+        get() = global.getBoolean("a11y_left", false)
+        set(v) { global.edit().putBoolean("a11y_left", v).apply(); changed() }
+    var largeText: Boolean
+        get() = global.getBoolean("a11y_large", false)
+        set(v) { global.edit().putBoolean("a11y_large", v).apply(); changed() }
+    var colourBlind: Boolean
+        get() = global.getBoolean("a11y_cb", false)
+        set(v) { global.edit().putBoolean("a11y_cb", v).apply(); changed() }
+
     // ---------- settings ----------
     var inputMode: InputMode
-        get() = runCatching { InputMode.valueOf(prefs.getString("input_mode", "AUTO")!!) }.getOrDefault(InputMode.AUTO)
-        set(v) { prefs.edit().putString("input_mode", v.name).apply(); changed() }
+        get() = runCatching { InputMode.valueOf(global.getString("input_mode", "AUTO")!!) }.getOrDefault(InputMode.AUTO)
+        set(v) { global.edit().putString("input_mode", v.name).apply(); changed() }
 
     var sensitivity: Float
-        get() = prefs.getFloat("sensitivity", 1f)
-        set(v) { prefs.edit().putFloat("sensitivity", v).apply(); changed() }
+        get() = global.getFloat("sensitivity", 1f)
+        set(v) { global.edit().putFloat("sensitivity", v).apply(); changed() }
 
     var showHints: Boolean
-        get() = prefs.getBoolean("hints", true)
-        set(v) { prefs.edit().putBoolean("hints", v).apply(); changed() }
+        get() = global.getBoolean("hints", true)
+        set(v) { global.edit().putBoolean("hints", v).apply(); changed() }
 
     var unlockAll: Boolean
         get() = prefs.getBoolean("unlock_all", false)
@@ -178,15 +278,15 @@ class ProgressStore(context: Context) {
 
     var calibration: Calibration
         get() = Calibration(
-            stylusMin = prefs.getFloat("cal_smin", 0.02f),
-            stylusMax = prefs.getFloat("cal_smax", 1f),
-            fingerPressMin = prefs.getFloat("cal_fpmin", Float.NaN),
-            fingerPressMax = prefs.getFloat("cal_fpmax", Float.NaN),
-            fingerSizeMin = prefs.getFloat("cal_fsmin", Float.NaN),
-            fingerSizeMax = prefs.getFloat("cal_fsmax", Float.NaN),
+            stylusMin = global.getFloat("cal_smin", 0.02f),
+            stylusMax = global.getFloat("cal_smax", 1f),
+            fingerPressMin = global.getFloat("cal_fpmin", Float.NaN),
+            fingerPressMax = global.getFloat("cal_fpmax", Float.NaN),
+            fingerSizeMin = global.getFloat("cal_fsmin", Float.NaN),
+            fingerSizeMax = global.getFloat("cal_fsmax", Float.NaN),
         )
         set(c) {
-            prefs.edit()
+            global.edit()
                 .putFloat("cal_smin", c.stylusMin).putFloat("cal_smax", c.stylusMax)
                 .putFloat("cal_fpmin", c.fingerPressMin).putFloat("cal_fpmax", c.fingerPressMax)
                 .putFloat("cal_fsmin", c.fingerSizeMin).putFloat("cal_fsmax", c.fingerSizeMax)

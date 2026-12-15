@@ -70,7 +70,10 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
-fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, onNext: (String) -> Unit) {
+fun PracticeScreen(
+    store: ProgressStore, lessonId: String, onBack: () -> Unit, onNext: (String) -> Unit,
+    word: WordStep? = null,
+) {
     val lesson = Curriculum.lessonById(lessonId) ?: return
     val level = Curriculum.levelOf(lessonId) ?: return
     var mode by remember(lessonId) { mutableStateOf(PracticeMode.TRACE) }
@@ -90,6 +93,8 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
     val scope = rememberCoroutineScope()
     var canvasPx by remember { mutableStateOf(0f) }
     val fibres = remember { PaperFibres() }
+    var replayKey by remember(lessonId, mode, attemptKey) { mutableIntStateOf(0) }
+    var sticker by remember(lessonId, mode, attemptKey) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(lessonId, mode, attemptKey) {
         if (mode == PracticeMode.MEMORY) {
@@ -99,9 +104,12 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
     session.locked = memoryCountdown > 0 || result != null || demo.value >= 0f
 
     fun evaluate() {
-        val r = Scorer.score(lesson, level, session.strokes.toList(), mode)
+        val strokes = session.strokes.toList()
+        val r = Scorer.score(lesson, level, strokes, mode, lenient = store.kidsMode)
         result = r
         outcome = store.record(r)
+        if (strokes.isNotEmpty()) store.savePortfolio(lesson.id, strokes, r.total)
+        sticker = store.awardSticker(r.stars)
     }
 
     val nextStroke = session.strokes.size
@@ -113,7 +121,8 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = session.current.isEmpty())) {
         Header(
             "${lesson.glyph}  ${lesson.pinyin}",
-            "${lesson.meaning} · ${lesson.strokes.size} stroke${if (lesson.strokes.size > 1) "s" else ""}" +
+            (if (word != null) "Word ${word.text} · ${word.index + 1}/${word.count} · " else "") +
+                    "${lesson.meaning} · ${lesson.strokes.size} stroke${if (lesson.strokes.size > 1) "s" else ""}" +
                     if (isChallenge) " · 每日挑战 daily challenge" else "",
             onBack = onBack
         ) {
@@ -159,6 +168,10 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
 
         // Canvas + live pressure meter
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (store.leftHanded) {
+                PressureMeter(session.livePressure, liveTarget, Modifier.width(30.dp).height(260.dp))
+                Spacer(Modifier.width(8.dp))
+            }
             Box(
                 Modifier.weight(1f).aspectRatio(1f)
                     .clip(RoundedCornerShape(6.dp))
@@ -205,9 +218,12 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
                         drawStrokeHint(activeModel, nextStroke + 1)
                     }
                 }
+                if (replayKey > 0) ReplayCanvas(session.strokes.toList(), lesson, replayKey, Modifier.fillMaxSize())
             }
-            Spacer(Modifier.width(8.dp))
-            PressureMeter(session.livePressure, liveTarget, Modifier.width(30.dp).height(260.dp))
+            if (!store.leftHanded) {
+                Spacer(Modifier.width(8.dp))
+                PressureMeter(session.livePressure, liveTarget, Modifier.width(30.dp).height(260.dp))
+            }
         }
 
         // Live status line
@@ -256,11 +272,18 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
             }
         } else {
             ResultPanel(
-                finished, lesson, heatmap, outcome,
+                finished, lesson, heatmap, outcome, store.kidsMode, sticker,
+                onReplay = { replayKey++ },
                 onToggleHeatmap = { heatmap = !heatmap },
                 onShare = { ShareCard.share(context, lesson, session.strokes.toList(), finished) },
                 onRetry = { attemptKey++ },
-                onNext = nextLessonId(store, lesson)?.let { id -> { onNext(id) } }
+                onNext = if (word != null) ({ word.onDone(finished, session.strokes.toList()) })
+                    else nextLessonId(store, lesson)?.let { id -> { onNext(id) } },
+                nextLabel = when {
+                    word == null -> "Next →"
+                    word.index + 1 < word.count -> "Next character →"
+                    else -> "Finish word ✓"
+                }
             )
         }
         Spacer(Modifier.height(24.dp))
@@ -268,6 +291,7 @@ fun PracticeScreen(store: ProgressStore, lessonId: String, onBack: () -> Unit, o
 }
 
 private fun nextLessonId(store: ProgressStore, lesson: Lesson): String? {
+    if (!Curriculum.isInCurriculum(lesson.id)) return null
     val all = Curriculum.levels.flatMap { l -> l.lessons.map { it to l } }
     val i = all.indexOfFirst { it.first.id == lesson.id }
     val next = all.getOrNull(i + 1) ?: return null
@@ -300,23 +324,56 @@ fun PressureMeter(pressure: Float, target: Float?, modifier: Modifier = Modifier
 
 @Composable
 private fun ResultPanel(
-    r: AttemptResult, lesson: Lesson, heatmap: Boolean, outcome: RecordOutcome?,
+    r: AttemptResult, lesson: Lesson, heatmap: Boolean, outcome: RecordOutcome?, kids: Boolean, sticker: String?,
+    onReplay: () -> Unit,
     onToggleHeatmap: () -> Unit, onShare: () -> Unit, onRetry: () -> Unit, onNext: (() -> Unit)?,
+    nextLabel: String = "Next →",
 ) {
+    var details by remember { mutableStateOf(!kids) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${r.total}", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = scoreColor(r.total))
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Stars(r.stars, size = 26)
-                Text(
-                    when (r.stars) {
-                        3 -> "Excellent brushwork! 妙"
-                        2 -> "Good — refine the details."
-                        1 -> "Passed. Keep practising."
-                        else -> "Try again — follow the tips below."
-                    }, fontSize = 13.sp
-                )
+        if (kids) {
+            // Kids mode: friendly mascot, big stars, sticker reward; numbers hidden behind "details".
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (r.stars >= 2) "🐼" else "🐣", fontSize = 56.sp)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Stars(r.stars, size = 40)
+                    Text(
+                        when (r.stars) {
+                            3 -> "Amazing! You are a brush master! 太棒了!"
+                            2 -> "Great job! Almost perfect!"
+                            1 -> "Good try! Let's do it again!"
+                            else -> "Keep going — follow the red arrows!"
+                        }, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            if (sticker != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(12.dp))
+                        .background(Palette.Gold.copy(alpha = 0.2f)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(sticker, fontSize = 40.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("New sticker for your sticker book!", fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${r.total}", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = scoreColor(r.total))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Stars(r.stars, size = 26)
+                    Text(
+                        when (r.stars) {
+                            3 -> "Excellent brushwork! 妙"
+                            2 -> "Good — refine the details."
+                            1 -> "Passed. Keep practising."
+                            else -> "Try again — follow the tips below."
+                        }, fontSize = 13.sp
+                    )
+                }
             }
         }
         outcome?.let { OutcomeBanner(it) }
@@ -328,27 +385,35 @@ private fun ResultPanel(
                 color = if (bias > 0) Palette.TooHeavy else Palette.TooLight, fontSize = 13.sp, fontWeight = FontWeight.Bold
             )
         }
-        Spacer(Modifier.height(6.dp))
-        ScoreBar("Shape accuracy", r.shape)
-        ScoreBar("Pressure control (力度)", r.pressure)
-        ScoreBar("Stroke order & direction", r.order)
-        ScoreBar("Flow & smoothness", r.flow)
-        if (r.extraStrokes > 0) Text("${r.extraStrokes} extra stroke(s) — −${r.extraStrokes * 5} points", fontSize = 12.sp, color = Palette.TooHeavy)
+        r.tiltAdvice?.let { Text("✒ $it", fontSize = 13.sp, color = Palette.Seal) }
 
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = heatmap, onClick = onToggleHeatmap, label = { Text("Pressure map") })
-            Text("Blue = too light · Red = too heavy", fontSize = 11.sp, color = Palette.Muted, modifier = Modifier.align(Alignment.CenterVertically))
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRetry, modifier = Modifier.weight(1f)) { Text("Retry") }
+            OutlinedButton(onClick = onReplay, modifier = Modifier.weight(1f)) { Text("▶ Replay") }
             OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) { Text("Share") }
-            if (onNext != null) Button(onClick = onNext, modifier = Modifier.weight(1f)) { Text("Next →") }
         }
+        if (onNext != null) Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text(nextLabel) }
 
-        Spacer(Modifier.height(10.dp))
-        Text("Stroke by stroke", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        r.strokes.forEach { StrokeCard(it, lesson) }
+        if (kids) {
+            TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Show details") }
+        }
+        if (details) {
+            Spacer(Modifier.height(6.dp))
+            ScoreBar("Shape accuracy", r.shape)
+            ScoreBar("Pressure control (力度)", r.pressure)
+            ScoreBar("Stroke order & direction", r.order)
+            ScoreBar("Flow & smoothness", r.flow)
+            if (r.extraStrokes > 0) Text("${r.extraStrokes} extra stroke(s) — −${r.extraStrokes * 5} points", fontSize = 12.sp, color = Palette.TooHeavy)
+
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = heatmap, onClick = onToggleHeatmap, label = { Text("Pressure map") })
+                Text("Blue = too light · Red/orange = too heavy", fontSize = 11.sp, color = Palette.Muted,
+                    modifier = Modifier.align(Alignment.CenterVertically))
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Stroke by stroke", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            r.strokes.forEach { StrokeCard(it, lesson) }
+        }
     }
 }
 

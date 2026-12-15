@@ -26,9 +26,16 @@ object Palette {
     val Gold = Color(0xFFC9962B)
     val Grid = Color(0x55B23A2B)
     val Guide = Color(0x33B23A2B)
-    val TooLight = Color(0xFF2F6FB5)
-    val TooHeavy = Color(0xFFD0402B)
-    val Good = Color(0xFF3C8D5A)
+    // Pressure-feedback colours; switched to the Okabe–Ito colour-blind-safe set when enabled.
+    var TooLight = Color(0xFF2F6FB5); private set
+    var TooHeavy = Color(0xFFD0402B); private set
+    var Good = Color(0xFF3C8D5A); private set
+
+    fun applyColourBlind(on: Boolean) {
+        TooLight = if (on) Color(0xFF0072B2) else Color(0xFF2F6FB5)
+        TooHeavy = if (on) Color(0xFFE69F00) else Color(0xFFD0402B)
+        Good = if (on) Color(0xFF009E73) else Color(0xFF3C8D5A)
+    }
     val Muted = Color(0xFF7A7265)
     val InkPool = Color(0xFF000000)
     val CanvasPaper = Color(0xFFFBF7EE)
@@ -70,7 +77,7 @@ fun DrawScope.drawModelStroke(m: ModelStroke, color: Color, upTo: Float = 1f) {
  * If [expected] is given, colours each segment by pressure accuracy instead:
  * blue = too light, red = too heavy, ink = on target.
  */
-fun DrawScope.drawInk(samples: List<InkSample>, expected: ((Float) -> Float)? = null) {
+fun DrawScope.drawInk(samples: List<InkSample>, expected: ((Float) -> Float)? = null, paper: Color = Palette.CanvasPaper) {
     if (samples.isEmpty()) return
     val px = size.width
     val bw = brushWidth(px)
@@ -93,7 +100,7 @@ fun DrawScope.drawInk(samples: List<InkSample>, expected: ((Float) -> Float)? = 
         drawCircle(Palette.InkPool.copy(alpha = 0.35f * strength), bw * 0.28f, c.toOffset(px))
     }
     for (d in shape.dryStreaks) {
-        drawLine(Palette.CanvasPaper.copy(alpha = 0.9f * d.strength), d.a.toOffset(px), d.b.toOffset(px),
+        drawLine(paper.copy(alpha = 0.9f * d.strength), d.a.toOffset(px), d.b.toOffset(px),
             (d.width * px).coerceAtLeast(1.5f), StrokeCap.Round)
     }
 }

@@ -44,13 +44,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.brushmaster.app.data.ProgressStore
+import com.brushmaster.app.data.Profiles
 import com.brushmaster.app.engine.Calibration
 import com.brushmaster.app.engine.InputMode
 import com.brushmaster.app.engine.InputSource
 import com.brushmaster.app.engine.PressureModel
 
 @Composable
-fun SettingsScreen(store: ProgressStore, onBack: () -> Unit, onCalibrate: () -> Unit) {
+fun SettingsScreen(store: ProgressStore, profiles: Profiles, onBack: () -> Unit, onCalibrate: () -> Unit, onTeacher: () -> Unit) {
     store.version
     var sens by remember { mutableFloatStateOf(store.sensitivity) }
     var confirmReset by remember { mutableStateOf(false) }
@@ -111,6 +112,22 @@ fun SettingsScreen(store: ProgressStore, onBack: () -> Unit, onCalibrate: () -> 
                 Switch(checked = store.unlockAll, onCheckedChange = { store.unlockAll = it })
             }
 
+            Spacer(Modifier.height(16.dp))
+            Text("Accessibility", fontWeight = FontWeight.Bold)
+            ToggleRow("Left-handed layout", "Pressure meter on the left, away from your hand", store.leftHanded) { store.leftHanded = it }
+            ToggleRow("Larger text", "Makes all text 20% bigger", store.largeText) { store.largeText = it }
+            ToggleRow("Colour-blind friendly colours", "Blue / orange / teal pressure feedback", store.colourBlind) { store.colourBlind = it }
+
+            Spacer(Modifier.height(16.dp))
+            Text("Classroom", fontWeight = FontWeight.Bold)
+            Text("Learner: ${profiles.active().avatar} ${profiles.active().name}" + if (store.kidsMode) " (kids mode)" else "",
+                fontSize = 13.sp)
+            OutlinedButton(onClick = onTeacher, modifier = Modifier.fillMaxWidth()) {
+                Text(if (profiles.teacherPin == null) "Set up teacher mode" else "Teacher mode 🔒")
+            }
+            Text("Teachers can add learners, set homework, switch on kids mode and export a class report.",
+                fontSize = 12.sp, color = Palette.Muted)
+
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Reset all progress", color = Palette.TooHeavy)
@@ -120,7 +137,7 @@ fun SettingsScreen(store: ProgressStore, onBack: () -> Unit, onCalibrate: () -> 
             Text(
                 "BrushMaster works fully offline. HSK character stroke data comes from Make Me a Hanzi " +
                         "(hanzi-writer-data), derived from fonts by Arphic Technology, used under the Arphic Public License " +
-                        "(included in the app as ARPHICPL.TXT).",
+                        "(included in the app as ARPHICPL.TXT). Pinyin and meanings: CC-CEDICT, CC BY-SA 4.0 (mdbg.net).",
                 fontSize = 12.sp, color = Palette.Muted
             )
             Spacer(Modifier.height(24.dp))
@@ -130,7 +147,7 @@ fun SettingsScreen(store: ProgressStore, onBack: () -> Unit, onCalibrate: () -> 
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset progress?") },
-            text = { Text("All stars, best scores and history will be deleted. Settings are kept.") },
+            text = { Text("All of ${store.profileName}'s stars, best scores, history and portfolio will be deleted. Settings are kept.") },
             confirmButton = { TextButton(onClick = { store.resetProgress(); confirmReset = false }) { Text("Reset") } },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
         )
@@ -220,5 +237,16 @@ fun CalibrationScreen(store: ProgressStore, onDone: () -> Unit) {
             }
             Button(onClick = onDone, modifier = Modifier.padding(16.dp).fillMaxWidth()) { Text("Done") }
         }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp)
+            Text(subtitle, fontSize = 12.sp, color = Palette.Muted)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

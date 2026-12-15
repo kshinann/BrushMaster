@@ -44,6 +44,17 @@ import androidx.compose.ui.unit.sp
 import com.brushmaster.app.data.Curriculum
 import com.brushmaster.app.data.Level
 import com.brushmaster.app.data.ProgressStore
+import com.brushmaster.app.data.CharacterLibrary
+import com.brushmaster.app.data.Profile
+import com.brushmaster.app.data.Profiles
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
     data object Home : Screen
@@ -53,12 +64,36 @@ sealed interface Screen {
     data object Settings : Screen
     data object Calibrate : Screen
     data object Badges : Screen
+    data object Profiles : Screen
+    data object Teacher : Screen
+    data object Portfolio : Screen
+    data class PortfolioDetail(val lessonId: String) : Screen
+    data object Library : Screen
+    data class WordPractice(val text: String) : Screen
+    data object FreeWrite : Screen
+    data object Review : Screen
+    data object Stickers : Screen
 }
 
 @Composable
 fun BrushMasterApp() {
     val context = LocalContext.current
-    val store = remember { ProgressStore(context.applicationContext) }
+    val profiles = remember { Profiles(context.applicationContext) }
+    profiles.version
+    val active = profiles.active()
+    val store = remember(active.id, active.kids, active.name) {
+        ProgressStore(context.applicationContext, active.id, active.kids, active.name)
+    }
+    LaunchedEffect(Unit) {
+        if (!CharacterLibrary.isLoaded) withContext(Dispatchers.IO) {
+            runCatching {
+                val bin = context.assets.open("chars.bin").use { it.readBytes() }
+                val dict = context.assets.open("dict.tsv").use { it.readBytes().toString(Charsets.UTF_8) }
+                CharacterLibrary.load(bin, dict)
+            }
+        }
+        libraryReady.value = CharacterLibrary.isLoaded
+    }
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     fun go(s: Screen) { stack.add(s) }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -66,43 +101,69 @@ fun BrushMasterApp() {
 
     BackHandler(enabled = stack.size > 1) { back() }
 
+    store.version
+    Palette.applyColourBlind(store.colourBlind)
+    val density = LocalDensity.current
+    val scale = (if (store.largeText) 1.2f else 1f) * (if (store.kidsMode) 1.1f else 1f)
+
     BrushTheme {
-        Box(Modifier.fillMaxSize().background(Palette.Paper).statusBarsPadding().navigationBarsPadding()) {
-            when (val s = stack.last()) {
-                Screen.Home -> HomeScreen(store, onLevel = { go(Screen.LevelDetail(it)) },
-                    onProgress = { go(Screen.Progress) }, onSettings = { go(Screen.Settings) },
-                    onBadges = { go(Screen.Badges) }, onLesson = { go(Screen.Practice(it)) })
-                is Screen.LevelDetail -> LevelScreen(store, Curriculum.levels[s.number - 1],
-                    onLesson = { go(Screen.Practice(it)) }, onBack = ::back)
-                is Screen.Practice -> PracticeScreen(store, s.lessonId, onBack = ::back,
-                    onNext = { replace(Screen.Practice(it)) })
-                Screen.Progress -> ProgressScreen(store, onBack = ::back)
-                Screen.Settings -> SettingsScreen(store, onBack = ::back, onCalibrate = { go(Screen.Calibrate) })
-                Screen.Calibrate -> CalibrationScreen(store, onDone = ::back)
-                Screen.Badges -> BadgesScreen(store, onBack = ::back)
+        CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * scale)) {
+            Box(Modifier.fillMaxSize().background(Palette.Paper).statusBarsPadding().navigationBarsPadding()) {
+                when (val s = stack.last()) {
+                    Screen.Home -> HomeScreen(store, active, onNav = { go(it) })
+                    is Screen.LevelDetail -> LevelScreen(store, Curriculum.levels[s.number - 1],
+                        onLesson = { go(Screen.Practice(it)) }, onBack = ::back)
+                    is Screen.Practice -> PracticeScreen(store, s.lessonId, onBack = ::back,
+                        onNext = { replace(Screen.Practice(it)) })
+                    Screen.Progress -> ProgressScreen(store, onBack = ::back)
+                    Screen.Settings -> SettingsScreen(store, profiles, onBack = ::back, onCalibrate = { go(Screen.Calibrate) },
+                        onTeacher = { go(Screen.Teacher) })
+                    Screen.Calibrate -> CalibrationScreen(store, onDone = ::back)
+                    Screen.Badges -> BadgesScreen(store, onBack = ::back)
+                    Screen.Profiles -> ProfilesScreen(profiles, onBack = ::back)
+                    Screen.Teacher -> TeacherScreen(profiles, onBack = ::back)
+                    Screen.Portfolio -> PortfolioScreen(store, onBack = ::back, onOpen = { go(Screen.PortfolioDetail(it)) })
+                    is Screen.PortfolioDetail -> PortfolioDetailScreen(store, s.lessonId, onBack = ::back,
+                        onPractice = { go(Screen.Practice(it)) })
+                    Screen.Library -> LibraryScreen(store, onBack = ::back, onChar = { go(Screen.Practice(it)) },
+                        onWord = { go(Screen.WordPractice(it)) })
+                    is Screen.WordPractice -> WordPracticeScreen(store, s.text, onBack = ::back)
+                    Screen.FreeWrite -> FreeWriteScreen(store, onBack = ::back)
+                    Screen.Review -> ReviewScreen(store, onBack = ::back, onLesson = { go(Screen.Practice(it)) })
+                    Screen.Stickers -> StickerBookScreen(store, onBack = ::back)
+                }
             }
         }
     }
 }
 
+/** True once the 9,000-character library has been read from the app's assets. */
+val libraryReady = mutableStateOf(false)
+
 @Composable
-fun HomeScreen(
-    store: ProgressStore, onLevel: (Int) -> Unit, onProgress: () -> Unit, onSettings: () -> Unit,
-    onBadges: () -> Unit, onLesson: (String) -> Unit,
-) {
+fun HomeScreen(store: ProgressStore, profile: Profile, onNav: (Screen) -> Unit) {
     store.version // recompose on changes
     val totalStars = Curriculum.levels.sumOf { store.levelStars(it) }
     val maxStars = Curriculum.levels.sumOf { it.maxStars }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
         item {
-            Header("BrushMaster 书法", "Chinese brush calligraphy trainer") {
-                IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
+            Header("BrushMaster 书法", if (store.kidsMode) "Kids mode · have fun with the brush!" else "Chinese brush calligraphy trainer") {
+                Row(
+                    Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.7f))
+                        .clickable { onNav(Screen.Profiles) }.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(profile.avatar, fontSize = 18.sp)
+                    Spacer(Modifier.width(4.dp))
+                    Text(profile.name, fontSize = 13.sp, maxLines = 1)
+                }
+                IconButton(onClick = { onNav(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
             }
         }
         item {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(Palette.Ink).clickable(onClick = onProgress)
+                    .clip(RoundedCornerShape(14.dp)).background(Palette.Ink).clickable { onNav(Screen.Progress) }
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -115,8 +176,11 @@ fun HomeScreen(
                 }
             }
         }
-        item { DailyCard(store, onLesson = onLesson, onBadges = onBadges) }
-        items(Curriculum.levels) { level -> LevelCard(store, level) { onLevel(level.number) } }
+        item { DailyCard(store, onLesson = { onNav(Screen.Practice(it)) }, onBadges = { onNav(Screen.Badges) }) }
+        item { HomeworkCard(store, onLesson = { onNav(Screen.Practice(it)) }) }
+        item { ReviewCard(store, onOpen = { onNav(Screen.Review) }) }
+        item { ExploreRow(store, onNav) }
+        items(Curriculum.levels) { level -> LevelCard(store, level) { onNav(Screen.LevelDetail(level.number)) } }
     }
 }
 

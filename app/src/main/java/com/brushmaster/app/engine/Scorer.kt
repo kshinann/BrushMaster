@@ -41,7 +41,13 @@ data class AttemptResult(
     val order: Int,
     val flow: Int,
     val avgPressureBias: Float, // + too heavy overall, - too light overall
-)
+    /** Mean stylus tilt in radians (0 = upright). 0 when the device reports no tilt. */
+    val avgTilt: Float = 0f,
+) {
+    /** Brush-technique hint: a strongly tilted pen means side-tip (侧锋) writing instead of centre-tip (中锋). */
+    val tiltAdvice: String?
+        get() = if (avgTilt > 0.75f) "Hold the brush more upright — centre-tip (中锋) gives round, strong strokes." else null
+}
 
 object Scorer {
     private const val N = 32
@@ -49,7 +55,8 @@ object Scorer {
 
     private val taperedEnds = setOf(StrokeType.PIE, StrokeType.TI, StrokeType.NA, StrokeType.SHUGOU, StrokeType.HENGZHEGOU, StrokeType.HENGPIE)
 
-    fun score(lesson: Lesson, level: Level, user: List<List<InkSample>>, mode: PracticeMode): AttemptResult {
+    /** @param lenient kids mode: star thresholds are 10 points easier. */
+    fun score(lesson: Lesson, level: Level, user: List<List<InkSample>>, mode: PracticeMode, lenient: Boolean = false): AttemptResult {
         val models = lesson.strokes
         val results = models.mapIndexed { i, m ->
             val u = user.getOrNull(i)
@@ -60,19 +67,22 @@ object Scorer {
         val raw = results.map { it.total }.average()
         val total = (raw - extra * 5).roundToInt().coerceIn(0, 100)
         val cuts = mode.starCuts
+        val ease = if (lenient) 10 else 0
         val stars = when {
-            total >= cuts.third -> 3
-            total >= cuts.second -> 2
-            total >= cuts.first -> 1
+            total >= cuts.third - ease -> 3
+            total >= cuts.second - ease -> 2
+            total >= cuts.first - ease -> 1
             else -> 0
         }
+        val tilts = user.flatten().map { it.tilt }.filter { it > 0f }
+        val avgTilt = if (tilts.size < 10) 0f else tilts.average().toFloat()
         val present = results.filter { !it.missing }
         val bias = if (present.isEmpty()) 0f else present.map { s ->
             s.userPressure.zip(s.expectedPressure).map { (a, b) -> a - b }.average().toFloat()
         }.average().toFloat()
         return AttemptResult(
             lesson.id, mode, results, extra, total, stars,
-            avg { it.shape }, avg { it.pressure }, avg { it.order }, avg { it.flow }, bias
+            avg { it.shape }, avg { it.pressure }, avg { it.order }, avg { it.flow }, bias, avgTilt
         )
     }
 
