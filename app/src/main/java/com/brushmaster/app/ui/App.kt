@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -85,13 +86,7 @@ fun BrushMasterApp() {
         ProgressStore(context.applicationContext, active.id, active.kids, active.name)
     }
     LaunchedEffect(Unit) {
-        if (!CharacterLibrary.isLoaded) withContext(Dispatchers.IO) {
-            runCatching {
-                val bin = context.assets.open("chars.bin").use { it.readBytes() }
-                val dict = context.assets.open("dict.tsv").use { it.readBytes().toString(Charsets.UTF_8) }
-                CharacterLibrary.load(bin, dict)
-            }
-        }
+        if (!CharacterLibrary.isLoaded) withContext(Dispatchers.IO) { loadLibrary(context) }
         libraryReady.value = CharacterLibrary.isLoaded
     }
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
@@ -134,6 +129,17 @@ fun BrushMasterApp() {
                 }
             }
         }
+    }
+}
+
+/** Reads the character library, dictionary, levels 7–100 and example words from the app's assets. */
+fun loadLibrary(context: android.content.Context) {
+    if (CharacterLibrary.isLoaded) return
+    runCatching {
+        fun text(name: String) = context.assets.open(name).use { it.readBytes().toString(Charsets.UTF_8) }
+        val bin = context.assets.open("chars.bin").use { it.readBytes() }
+        CharacterLibrary.load(bin, text("dict.tsv"))
+        CharacterLibrary.loadLevels(text("levels.tsv"), text("examples.tsv"))
     }
 }
 
@@ -180,7 +186,41 @@ fun HomeScreen(store: ProgressStore, profile: Profile, onNav: (Screen) -> Unit) 
         item { HomeworkCard(store, onLesson = { onNav(Screen.Practice(it)) }) }
         item { ReviewCard(store, onOpen = { onNav(Screen.Review) }) }
         item { ExploreRow(store, onNav) }
-        items(Curriculum.levels) { level -> LevelCard(store, level) { onNav(Screen.LevelDetail(level.number)) } }
+        val levels = Curriculum.levels
+        val current = levels.lastOrNull { store.isUnlocked(it) } ?: levels.first()
+        item { ContinueCard(store, current) { onNav(Screen.LevelDetail(current.number)) } }
+        levels.groupBy { it.band }.forEach { (band, group) ->
+            item {
+                Text(
+                    "$band · levels ${group.first().number}–${group.last().number}",
+                    fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Palette.Seal,
+                    modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp)
+                )
+            }
+            items(group, key = { it.number }) { level -> LevelCard(store, level) { onNav(Screen.LevelDetail(level.number)) } }
+        }
+    }
+}
+
+/** Jumps straight to the furthest unlocked level and shows what opens the next one. */
+@Composable
+private fun ContinueCard(store: ProgressStore, level: Level, onClick: () -> Unit) {
+    val next = Curriculum.levels.getOrNull(level.number)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(14.dp))
+            .background(Palette.Seal).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Continue · Level ${level.number} of ${Curriculum.levels.size}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(level.title, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+            if (next != null) Text(
+                "★ ${store.levelStars(level)} here · ${store.starsToUnlock(next)} ★ opens Level ${next.number}",
+                color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp
+            )
+        }
+        Text(level.lessons.take(4).joinToString("") { it.glyph }, color = Color.White, fontSize = 24.sp, fontFamily = FontFamily.Serif)
+        Text("  ›", color = Color.White, fontSize = 26.sp)
     }
 }
 
@@ -221,6 +261,34 @@ private fun LevelCard(store: ProgressStore, level: Level, onClick: () -> Unit) {
     }
 }
 
+/** What this level teaches, how to unlock the next one, and example words. */
+@Composable
+private fun LevelIntro(store: ProgressStore, level: Level) {
+    val next = Curriculum.levels.getOrNull(level.number)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.7f))
+            .border(1.dp, Palette.Gold.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp)
+    ) {
+        if (level.intro.isNotBlank()) Text(level.intro, fontSize = 13.sp)
+        if (next != null) {
+            val have = store.levelStars(level)
+            val need = store.starsToUnlock(next)
+            Text(
+                if (store.isUnlocked(next)) "✓ Level ${next.number} is open"
+                else "Earn $need ★ here to open Level ${next.number} — you have $have ★ (about 1 star per character).",
+                fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = if (store.isUnlocked(next)) Palette.Good else Palette.Seal,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+        val words = level.lessons.flatMap { l -> l.glyph.singleOrNull()?.let { CharacterLibrary.examples(it).take(1) } ?: emptyList() }.take(4)
+        if (words.isNotEmpty()) {
+            Text("Words you'll be able to write:", fontSize = 12.sp, color = Palette.Muted, modifier = Modifier.padding(top = 6.dp))
+            words.forEach { w -> Text("${w.text}  ${w.pinyin} — ${w.meaning}", fontSize = 12.sp) }
+        }
+    }
+}
+
 @Composable
 fun LevelScreen(store: ProgressStore, level: Level, onLesson: (String) -> Unit, onBack: () -> Unit) {
     store.version
@@ -232,6 +300,7 @@ fun LevelScreen(store: ProgressStore, level: Level, onLesson: (String) -> Unit, 
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LevelIntro(store, level) }
             items(level.lessons) { lesson ->
                 Column(
                     Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.6f))

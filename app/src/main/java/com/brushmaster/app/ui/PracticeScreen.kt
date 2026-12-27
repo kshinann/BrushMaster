@@ -257,6 +257,14 @@ fun PracticeScreen(
             activeModel?.let {
                 Text("Tip: ${it.type.tip}", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
+            // Example words that use this character
+            val examples = lesson.glyph.singleOrNull()?.let { com.brushmaster.app.data.CharacterLibrary.examples(it) } ?: emptyList()
+            if (examples.isNotEmpty()) {
+                Text(
+                    "Words: " + examples.joinToString("  ·  ") { "${it.text} ${it.pinyin} (${it.meaning.substringBefore(';')})" },
+                    fontSize = 12.sp, color = Palette.Muted, modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { session.undo() }, enabled = session.strokes.isNotEmpty()) { Text("Undo") }
                 OutlinedButton(onClick = { session.clear() }, enabled = session.strokes.isNotEmpty()) { Text("Clear") }

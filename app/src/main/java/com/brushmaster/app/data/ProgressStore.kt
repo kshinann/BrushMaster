@@ -63,7 +63,8 @@ class ProgressStore(
 
     fun starsToUnlock(level: Level): Int {
         val prev = Curriculum.levels.getOrNull(level.number - 2) ?: return 0
-        return ceil(prev.maxStars * 0.5).toInt()
+        // About one star per lesson on average (a third of all stars) opens the next level.
+        return ceil(prev.maxStars / 3.0).toInt()
     }
 
     fun isUnlocked(level: Level): Boolean {
@@ -105,7 +106,7 @@ class ProgressStore(
             basicStrokesStarred = Curriculum.levels[0].lessons.count { bestStars(it.id) > 0 },
             memoryThreeStars = a.any { it.mode == PracticeMode.MEMORY && it.stars >= 3 },
             yongStars = bestStars("c_yong"),
-            hskStarred = all.count { it.id.startsWith("h_") && bestStars(it.id) > 0 },
+            hskStarred = all.count { (it.id.startsWith("h_") || it.id.startsWith("g_")) && bestStars(it.id) > 0 },
         )
     }
 

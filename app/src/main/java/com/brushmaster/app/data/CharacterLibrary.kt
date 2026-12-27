@@ -23,6 +23,52 @@ object CharacterLibrary {
     /** Free-practice level: forgiving, like the HSK levels. */
     val freeLevel = Level(0, "Free practice", "自由练习", shapeTolerance = 0.105f, pressureTolerance = 0.33f, lessons = emptyList())
 
+    data class LevelSpec(val number: Int, val band: String, val title: String, val subtitle: String, val intro: String, val chars: String)
+
+    private val specs = ArrayList<LevelSpec>()
+    private val examples = HashMap<Char, List<Word>>()
+    @Volatile private var generated: List<Level>? = null
+
+    /** Levels 7–100 built from assets/levels.tsv (HSK order, simplest characters first). */
+    fun generatedLevels(): List<Level> {
+        generated?.let { return it }
+        if (!isLoaded || specs.isEmpty()) return emptyList()
+        val n = specs.size.coerceAtLeast(2)
+        val out = specs.mapIndexed { i, sp ->
+            val f = i / (n - 1f)  // judging gets gradually stricter toward level 100
+            Level(
+                sp.number, sp.title, sp.subtitle,
+                shapeTolerance = 0.105f - 0.02f * f, pressureTolerance = 0.33f - 0.06f * f,
+                lessons = sp.chars.mapNotNull { c -> decode(c, "g_" + c.code.toString(16)) },
+                intro = sp.intro, band = sp.band,
+            )
+        }
+        generated = out
+        return out
+    }
+
+    /** Up to three common words containing the character (HSK vocabulary, CC-CEDICT meanings). */
+    fun examples(c: Char): List<Word> = examples[c] ?: emptyList()
+
+    fun loadLevels(levelsTsv: String, examplesTsv: String) {
+        specs.clear()
+        levelsTsv.lineSequence().forEach { line ->
+            val p = line.split('\t')
+            if (p.size >= 6) p[0].toIntOrNull()?.let { specs.add(LevelSpec(it, p[1], p[2], p[3], p[4], p[5])) }
+        }
+        examples.clear()
+        examplesTsv.lineSequence().forEach { line ->
+            val p = line.split('\t')
+            if (p.size >= 2 && p[0].length == 1) {
+                examples[p[0][0]] = p[1].split(";;").mapNotNull { e ->
+                    val w = e.split('|')
+                    if (w.size >= 3) Word(w[0], w[1], w[2]) else null
+                }
+            }
+        }
+        generated = null
+    }
+
     fun load(bin: ByteArray, dictTsv: String) {
         require(bin.size >= 8 && String(bin, 0, 4, Charsets.US_ASCII) == "BML1") { "bad chars.bin" }
         data = bin
@@ -57,8 +103,11 @@ object CharacterLibrary {
 
     fun lesson(c: Char): Lesson? {
         // Prefer the hand-checked curriculum version when the character is in a level.
-        Curriculum.levels.flatMap { it.lessons }.firstOrNull { it.glyph == c.toString() && it.id.startsWith("c_") || it.id == "h_" + c.code.toString(16) }
-            ?.let { return it }
+        Curriculum.curriculumLessonFor(c)?.let { return it }
+        return decode(c, idFor(c))
+    }
+
+    private fun decode(c: Char, id: String): Lesson? {
         val o0 = index[c] ?: return null
         val ns = u8(o0 + 2)
         var o = o0 + 3
@@ -71,7 +120,7 @@ object CharacterLibrary {
             o += 2 * np
             strokes.add(ModelStroke(t, pts))
         }
-        return Lesson(idFor(c), c.toString(), meaning(c).ifEmpty { "character" }, pinyin(c), strokes)
+        return Lesson(id, c.toString(), meaning(c).ifEmpty { "character" }, pinyin(c), strokes)
     }
 
     fun lessonById(id: String): Lesson? {

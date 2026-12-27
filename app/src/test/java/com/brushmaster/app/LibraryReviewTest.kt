@@ -17,9 +17,7 @@ class LibraryReviewTest {
     private fun asset(name: String): File =
         listOf(File("src/main/assets/$name"), File("app/src/main/assets/$name")).first { it.exists() }
 
-    private fun load() {
-        if (!CharacterLibrary.isLoaded) CharacterLibrary.load(asset("chars.bin").readBytes(), asset("dict.tsv").readText())
-    }
+    private fun load() = TestLib.ensure()
 
     @Test fun libraryLoadsAndBuildsLessons() {
         load()

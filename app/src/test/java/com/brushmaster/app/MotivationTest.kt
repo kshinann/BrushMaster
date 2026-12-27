@@ -38,11 +38,20 @@ class MotivationTest {
         assertTrue(Badge.STREAK_30 !in e)
     }
 
-    @Test fun curriculumHasSixLevelsAndHskPack() {
-        assertEquals(6, Curriculum.levels.size)
-        assertEquals(63, Curriculum.levels.sumOf { it.lessons.size })
-        Curriculum.levels.forEachIndexed { i, l -> assertEquals(i + 1, l.number) }
-        assertEquals(Curriculum.levels.flatMap { l -> l.lessons.map { it.id } }.toSet().size, 63)
+    @Test fun curriculumHasOneHundredLevels() {
+        TestLib.ensure()
+        val levels = Curriculum.levels
+        assertEquals(100, levels.size)
+        levels.forEachIndexed { i, l -> assertEquals(i + 1, l.number) }
+        val ids = levels.flatMap { l -> l.lessons.map { it.id } }
+        assertEquals("lesson ids are unique", ids.size, ids.toSet().size)
+        val glyphs = levels.drop(1).flatMap { l -> l.lessons.map { it.glyph } }
+        assertEquals("no character is taught twice", glyphs.size, glyphs.toSet().size)
+        assertTrue(levels.all { it.lessons.size >= 3 && it.intro.isNotBlank() })
+        assertTrue(ids.size > 1000)
+        // every generated character resolves back to its curriculum lesson
+        assertEquals("g_" + '爱'.code.toString(16), Curriculum.curriculumLessonFor('爱')?.id)
+        assertTrue(com.brushmaster.app.data.CharacterLibrary.examples('好').isNotEmpty())
     }
 
     @Test fun brushOutlineIsClosedAndDryOnFastLightStroke() {

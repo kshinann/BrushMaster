@@ -30,6 +30,7 @@ class ScorerTest {
         Scorer.score(Curriculum.lessonById(id)!!, Curriculum.levelOf(id)!!, strokes, PracticeMode.TRACE)
 
     @Test fun perfectScoresHigh() {
+        TestLib.ensure()
         for (level in Curriculum.levels) for (lesson in level.lessons) {
             val r = run(lesson.id, ideal(lesson.id))
             assertTrue("${lesson.id} total=${r.total}", r.total >= 95)
@@ -81,6 +82,7 @@ class ScorerTest {
 
     /** "Simple strokes also score high": a careless straight line with even pressure must not earn stars. */
     @Test fun carelessStraightEvenStrokesEarnNoStars() {
+        TestLib.ensure()
         for (level in Curriculum.levels) for (lesson in level.lessons) {
             val strokes = lesson.strokes.map { m ->
                 List(40) { k ->

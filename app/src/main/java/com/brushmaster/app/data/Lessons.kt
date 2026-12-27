@@ -116,6 +116,10 @@ data class Level(
     /** Pressure tolerance (mean absolute error that drops the pressure score to 0). */
     val pressureTolerance: Float,
     val lessons: List<Lesson>,
+    /** A short explanation shown at the top of the level: what you'll learn and how. */
+    val intro: String = "",
+    /** Group heading on the home screen, e.g. "Foundations" or "HSK 2". */
+    val band: String = "Foundations",
 ) {
     val maxStars get() = lessons.size * 3
 }
@@ -139,8 +143,36 @@ object Curriculum {
     private fun single(id: String, t: StrokeType, vararg pts: Pt) =
         Lesson(id, t.zh, "${t.en} stroke", t.pinyin, listOf(ModelStroke(t, pts.toList())))
 
-    val levels: List<Level> by lazy { baseLevels + HskPack.levels }
+    @Volatile private var cache: List<Level>? = null
 
+    /**
+     * All 100 levels: 4 hand-made foundation levels, the HSK 1 pack (levels 5–6) and levels 7–100
+     * generated from the character library. Cached once the library is loaded.
+     */
+    val levels: List<Level>
+        get() = cache ?: run {
+            val withIntros = (baseLevels + HskPack.levels).map { l ->
+                l.copy(intro = INTROS[l.number] ?: l.intro, band = if (l.number >= 5) "HSK 1" else "Foundations")
+            }
+            val all = withIntros + CharacterLibrary.generatedLevels()
+            if (CharacterLibrary.isLoaded) cache = all
+            all
+        }
+
+    private val INTROS = mapOf(
+        1 to "Every character is built from a handful of basic strokes. Here you learn the eight core brush movements, " +
+            "each with its own pressure: where the brush presses down (thick), glides (thinner) and lifts (thin or pointed). " +
+            "Watch the 力 meter and try to match the red marker as you write.",
+        2 to "Now you combine strokes into your first characters. Stroke order matters: top before bottom, left before right, " +
+            "horizontal before vertical when they cross. Use ▶ Demo to watch the order before you write.",
+        3 to "These characters have enclosures, turns and balance. Press firmly at each 横折 corner, close boxes last (口, 日), " +
+            "and keep the left and right halves the same weight.",
+        4 to "Classic characters with strict judging. 永 contains all eight basic movements, so a 3-star 永 means your " +
+            "brushwork is ready for the HSK levels.",
+        5 to "Your first everyday HSK 1 characters: numbers and basics. They use the strokes you already know, so focus on " +
+            "clean starts (起笔) and tidy endings (收笔).",
+        6 to "Longer HSK 1 characters with hooks and turns. Gather force before each hook, then flick it out quickly and lightly.",
+    )
     private val baseLevels: List<Level> = listOf(
         Level(
             1, "Basic Strokes", "基本笔画 · Learn the 8 core brush movements",
@@ -238,12 +270,31 @@ object Curriculum {
         ),
     )
 
-    fun lessonById(id: String): Lesson? =
-        levels.flatMap { it.lessons }.firstOrNull { it.id == id } ?: CharacterLibrary.lessonById(id)
+    private class Index(val levels: List<Level>) {
+        val byId = HashMap<String, Pair<Lesson, Level>>()
+        val byGlyph = HashMap<Char, Lesson>()
+        init {
+            for (l in levels) for (lesson in l.lessons) {
+                byId[lesson.id] = lesson to l
+                // characters (not the single-stroke lessons of level 1) can be found by glyph
+                if (!lesson.id.startsWith("s_") && lesson.glyph.length == 1) byGlyph.putIfAbsent(lesson.glyph[0], lesson)
+            }
+        }
+    }
+    @Volatile private var index: Index? = null
+    private fun idx(): Index {
+        val lv = levels
+        index?.let { if (it.levels === lv) return it }
+        return Index(lv).also { index = it }
+    }
+
+    fun lessonById(id: String): Lesson? = idx().byId[id]?.first ?: CharacterLibrary.lessonById(id)
 
     fun levelOf(lessonId: String): Level? =
-        levels.firstOrNull { l -> l.lessons.any { it.id == lessonId } }
-            ?: if (lessonId.startsWith("x_")) CharacterLibrary.freeLevel else null
+        idx().byId[lessonId]?.second ?: if (lessonId.startsWith("x_")) CharacterLibrary.freeLevel else null
 
-    fun isInCurriculum(lessonId: String) = levels.any { l -> l.lessons.any { it.id == lessonId } }
+    fun isInCurriculum(lessonId: String) = idx().byId.containsKey(lessonId)
+
+    /** The curriculum lesson for a character, if one of the 100 levels teaches it. */
+    fun curriculumLessonFor(c: Char): Lesson? = idx().byGlyph[c]
 }
