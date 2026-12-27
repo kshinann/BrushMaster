@@ -18,17 +18,17 @@ object HskPack {
                 s(StrokeType.HENG, p(0.257f, 0.668f), p(0.278f, 0.683f), p(0.636f, 0.655f), p(0.689f, 0.673f)))),
             Lesson("h_4e94", "五", "five", "wǔ", listOf(
                 s(StrokeType.HENG, p(0.297f, 0.201f), p(0.391f, 0.209f), p(0.735f, 0.163f)),
-                s(StrokeType.PIE, p(0.449f, 0.231f), p(0.478f, 0.261f), p(0.472f, 0.306f), p(0.382f, 0.688f), p(0.354f, 0.715f)),
+                s(StrokeType.SHU, p(0.449f, 0.231f), p(0.478f, 0.261f), p(0.472f, 0.306f), p(0.382f, 0.688f), p(0.354f, 0.715f)),
                 s(StrokeType.HENGZHE, p(0.267f, 0.454f), p(0.639f, 0.423f), p(0.669f, 0.455f), p(0.604f, 0.684f), p(0.578f, 0.704f)),
                 s(StrokeType.HENG, p(0.062f, 0.764f), p(0.135f, 0.784f), p(0.409f, 0.733f), p(0.639f, 0.722f), p(0.835f, 0.729f), p(0.943f, 0.771f)))),
             Lesson("h_516d", "六", "six", "liù", listOf(
                 s(StrokeType.DIAN, p(0.431f, 0.141f), p(0.519f, 0.190f), p(0.555f, 0.240f)),
                 s(StrokeType.HENG, p(0.122f, 0.435f), p(0.180f, 0.445f), p(0.786f, 0.374f), p(0.896f, 0.396f)),
                 s(StrokeType.PIE, p(0.352f, 0.540f), p(0.374f, 0.589f), p(0.339f, 0.643f), p(0.243f, 0.737f), p(0.158f, 0.784f)),
-                s(StrokeType.NA, p(0.597f, 0.554f), p(0.735f, 0.697f), p(0.771f, 0.784f)))),
+                s(StrokeType.DIAN, p(0.597f, 0.554f), p(0.735f, 0.697f), p(0.771f, 0.784f)))),
             Lesson("h_4e03", "七", "seven", "qī", listOf(
                 s(StrokeType.HENG, p(0.099f, 0.547f), p(0.168f, 0.559f), p(0.749f, 0.414f), p(0.861f, 0.429f)),
-                s(StrokeType.NA, p(0.355f, 0.146f), p(0.414f, 0.194f), p(0.397f, 0.560f), p(0.421f, 0.751f), p(0.531f, 0.790f), p(0.766f, 0.770f)))),
+                s(StrokeType.SHUZHE, p(0.355f, 0.146f), p(0.421f, 0.751f), p(0.531f, 0.790f), p(0.766f, 0.770f)))),
             Lesson("h_516b", "八", "eight", "bā", listOf(
                 s(StrokeType.PIE, p(0.323f, 0.420f), p(0.350f, 0.468f), p(0.284f, 0.583f), p(0.199f, 0.678f), p(0.087f, 0.759f)),
                 s(StrokeType.NA, p(0.441f, 0.200f), p(0.513f, 0.254f), p(0.630f, 0.510f), p(0.737f, 0.657f), p(0.955f, 0.735f)))),
@@ -42,7 +42,7 @@ object HskPack {
             Lesson("h_4e0b", "下", "down", "xià", listOf(
                 s(StrokeType.HENG, p(0.110f, 0.213f), p(0.177f, 0.230f), p(0.788f, 0.151f), p(0.902f, 0.186f)),
                 s(StrokeType.SHU, p(0.476f, 0.214f), p(0.504f, 0.238f), p(0.498f, 0.881f)),
-                s(StrokeType.NA, p(0.542f, 0.372f), p(0.689f, 0.460f), p(0.730f, 0.511f)))),
+                s(StrokeType.DIAN, p(0.542f, 0.372f), p(0.689f, 0.460f), p(0.730f, 0.511f)))),
             Lesson("h_571f", "土", "earth", "tǔ", listOf(
                 s(StrokeType.HENG, p(0.276f, 0.451f), p(0.370f, 0.459f), p(0.724f, 0.405f)),
                 s(StrokeType.SHU, p(0.450f, 0.137f), p(0.505f, 0.182f), p(0.506f, 0.210f), p(0.486f, 0.710f), p(0.465f, 0.729f)),
@@ -81,7 +81,7 @@ object HskPack {
                 s(StrokeType.DIAN, p(0.256f, 0.337f), p(0.348f, 0.394f), p(0.379f, 0.434f)),
                 s(StrokeType.HENG, p(0.121f, 0.564f), p(0.178f, 0.574f), p(0.786f, 0.502f), p(0.877f, 0.523f)),
                 s(StrokeType.PIE, p(0.502f, 0.127f), p(0.561f, 0.190f), p(0.521f, 0.479f), p(0.477f, 0.629f), p(0.432f, 0.706f), p(0.358f, 0.772f), p(0.170f, 0.853f)),
-                s(StrokeType.NA, p(0.593f, 0.650f), p(0.747f, 0.780f), p(0.789f, 0.860f)))),
+                s(StrokeType.DIAN, p(0.593f, 0.650f), p(0.747f, 0.780f), p(0.789f, 0.860f)))),
             Lesson("h_534a", "半", "half", "bàn", listOf(
                 s(StrokeType.DIAN, p(0.281f, 0.188f), p(0.353f, 0.237f), p(0.381f, 0.283f)),
                 s(StrokeType.PIE, p(0.697f, 0.103f), p(0.724f, 0.146f), p(0.600f, 0.246f)),
@@ -110,12 +110,12 @@ object HskPack {
         )),
         Level(6, "HSK 1 · People & Nature", "人与自然 · Longer characters with hooks and turns", shapeTolerance = 0.1f, pressureTolerance = 0.31f, lessons = listOf(
             Lesson("h_5973", "女", "woman", "nǚ", listOf(
-                s(StrokeType.SHU, p(0.432f, 0.088f), p(0.486f, 0.150f), p(0.356f, 0.577f), p(0.659f, 0.750f), p(0.723f, 0.800f), p(0.769f, 0.868f)),
+                s(StrokeType.SHUZHE, p(0.432f, 0.088f), p(0.356f, 0.577f), p(0.659f, 0.750f), p(0.723f, 0.800f), p(0.769f, 0.868f)),
                 s(StrokeType.PIE, p(0.613f, 0.364f), p(0.636f, 0.428f), p(0.573f, 0.572f), p(0.508f, 0.670f), p(0.375f, 0.776f), p(0.232f, 0.822f)),
                 s(StrokeType.HENG, p(0.068f, 0.469f), p(0.135f, 0.486f), p(0.837f, 0.403f), p(0.928f, 0.432f)))),
             Lesson("h_5b50", "子", "child", "zǐ", listOf(
-                s(StrokeType.HENGZHE, p(0.287f, 0.185f), p(0.643f, 0.145f), p(0.665f, 0.188f), p(0.523f, 0.318f)),
-                s(StrokeType.PIE, p(0.461f, 0.305f), p(0.504f, 0.343f), p(0.518f, 0.412f), p(0.537f, 0.622f), p(0.524f, 0.782f), p(0.479f, 0.846f), p(0.345f, 0.788f)),
+                s(StrokeType.HENGPIE, p(0.287f, 0.185f), p(0.665f, 0.188f), p(0.523f, 0.318f)),
+                s(StrokeType.SHUGOU, p(0.461f, 0.305f), p(0.470f, 0.575f), p(0.479f, 0.846f), p(0.345f, 0.788f)),
                 s(StrokeType.HENG, p(0.116f, 0.483f), p(0.182f, 0.502f), p(0.807f, 0.431f), p(0.915f, 0.467f)))),
             Lesson("h_6708", "月", "moon", "yuè", listOf(
                 s(StrokeType.PIE, p(0.331f, 0.124f), p(0.370f, 0.154f), p(0.378f, 0.210f), p(0.357f, 0.545f), p(0.289f, 0.714f), p(0.142f, 0.862f)),
@@ -130,7 +130,7 @@ object HskPack {
                 s(StrokeType.HENG, p(0.298f, 0.712f), p(0.384f, 0.689f), p(0.680f, 0.667f)))),
             Lesson("h_76ee", "目", "eye", "mù", listOf(
                 s(StrokeType.SHU, p(0.274f, 0.173f), p(0.313f, 0.249f), p(0.301f, 0.805f)),
-                s(StrokeType.HENGZHEGOU, p(0.330f, 0.185f), p(0.621f, 0.149f), p(0.644f, 0.460f), p(0.667f, 0.771f), p(0.591f, 0.750f)),
+                s(StrokeType.HENGZHE, p(0.330f, 0.185f), p(0.667f, 0.771f), p(0.591f, 0.750f)),
                 s(StrokeType.HENG, p(0.340f, 0.393f), p(0.564f, 0.359f)),
                 s(StrokeType.HENG, p(0.338f, 0.545f), p(0.567f, 0.519f)),
                 s(StrokeType.HENG, p(0.327f, 0.761f), p(0.472f, 0.730f), p(0.611f, 0.732f)))),
@@ -151,10 +151,10 @@ object HskPack {
                 s(StrokeType.HENG, p(0.108f, 0.525f), p(0.164f, 0.535f), p(0.811f, 0.454f), p(0.904f, 0.477f)),
                 s(StrokeType.SHUGOU, p(0.463f, 0.186f), p(0.472f, 0.521f), p(0.480f, 0.857f), p(0.363f, 0.800f)))),
             Lesson("h_5fc3", "心", "heart", "xīn", listOf(
-                s(StrokeType.SHU, p(0.181f, 0.428f), p(0.130f, 0.648f)),
-                s(StrokeType.HENG, p(0.299f, 0.417f), p(0.391f, 0.611f), p(0.460f, 0.669f), p(0.525f, 0.690f), p(0.677f, 0.696f), p(0.766f, 0.650f), p(0.675f, 0.495f)),
+                s(StrokeType.DIAN, p(0.181f, 0.428f), p(0.130f, 0.648f)),
+                s(StrokeType.SHUGOU, p(0.299f, 0.417f), p(0.459f, 0.559f), p(0.619f, 0.700f), p(0.675f, 0.495f)),
                 s(StrokeType.DIAN, p(0.415f, 0.228f), p(0.508f, 0.312f), p(0.529f, 0.357f)),
-                s(StrokeType.NA, p(0.743f, 0.286f), p(0.865f, 0.373f), p(0.894f, 0.433f)))),
+                s(StrokeType.DIAN, p(0.743f, 0.286f), p(0.865f, 0.373f), p(0.894f, 0.433f)))),
             Lesson("h_751f", "生", "life", "shēng", listOf(
                 s(StrokeType.PIE, p(0.292f, 0.250f), p(0.326f, 0.290f), p(0.302f, 0.362f), p(0.241f, 0.469f), p(0.167f, 0.546f)),
                 s(StrokeType.HENG, p(0.312f, 0.416f), p(0.490f, 0.398f), p(0.674f, 0.355f), p(0.732f, 0.360f)),
@@ -165,13 +165,13 @@ object HskPack {
                 s(StrokeType.SHUZHE, p(0.250f, 0.295f), p(0.274f, 0.489f), p(0.715f, 0.397f)),
                 s(StrokeType.SHU, p(0.747f, 0.242f), p(0.783f, 0.300f), p(0.737f, 0.490f)),
                 s(StrokeType.SHU, p(0.462f, 0.076f), p(0.524f, 0.127f), p(0.527f, 0.163f), p(0.513f, 0.727f), p(0.489f, 0.751f)),
-                s(StrokeType.HENG, p(0.253f, 0.609f), p(0.301f, 0.665f), p(0.287f, 0.823f), p(0.567f, 0.764f), p(0.750f, 0.750f)),
+                s(StrokeType.SHUZHE, p(0.253f, 0.609f), p(0.287f, 0.823f), p(0.567f, 0.764f), p(0.750f, 0.750f)),
                 s(StrokeType.SHU, p(0.741f, 0.601f), p(0.782f, 0.646f), p(0.798f, 0.886f)))),
             Lesson("h_4e0d", "不", "not", "bù", listOf(
                 s(StrokeType.HENG, p(0.183f, 0.228f), p(0.245f, 0.243f), p(0.753f, 0.166f), p(0.858f, 0.197f)),
                 s(StrokeType.PIE, p(0.555f, 0.218f), p(0.587f, 0.261f), p(0.440f, 0.473f), p(0.293f, 0.612f), p(0.112f, 0.722f)),
                 s(StrokeType.SHU, p(0.448f, 0.344f), p(0.494f, 0.418f), p(0.491f, 0.892f)),
-                s(StrokeType.NA, p(0.617f, 0.472f), p(0.806f, 0.602f), p(0.863f, 0.684f)))),
+                s(StrokeType.DIAN, p(0.617f, 0.472f), p(0.806f, 0.602f), p(0.863f, 0.684f)))),
             Lesson("h_6587", "文", "writing", "wén", listOf(
                 s(StrokeType.DIAN, p(0.381f, 0.070f), p(0.474f, 0.123f), p(0.502f, 0.164f)),
                 s(StrokeType.HENG, p(0.183f, 0.342f), p(0.253f, 0.349f), p(0.662f, 0.270f), p(0.746f, 0.275f)),
@@ -186,37 +186,37 @@ object HskPack {
                 s(StrokeType.PIE, p(0.441f, 0.060f), p(0.475f, 0.104f), p(0.370f, 0.302f), p(0.226f, 0.471f), p(0.059f, 0.599f)),
                 s(StrokeType.NA, p(0.498f, 0.166f), p(0.590f, 0.289f), p(0.761f, 0.461f), p(0.964f, 0.502f)),
                 s(StrokeType.DIAN, p(0.427f, 0.385f), p(0.515f, 0.469f)),
-                s(StrokeType.HENGZHE, p(0.266f, 0.619f), p(0.627f, 0.590f), p(0.629f, 0.616f), p(0.484f, 0.911f)))),
+                s(StrokeType.HENGPIE, p(0.266f, 0.619f), p(0.627f, 0.590f), p(0.629f, 0.616f), p(0.484f, 0.911f)))),
             Lesson("h_5c11", "少", "few", "shǎo", listOf(
                 s(StrokeType.SHU, p(0.459f, 0.106f), p(0.506f, 0.151f), p(0.497f, 0.541f)),
                 s(StrokeType.PIE, p(0.298f, 0.311f), p(0.222f, 0.514f)),
-                s(StrokeType.NA, p(0.682f, 0.285f), p(0.779f, 0.352f), p(0.821f, 0.424f)),
+                s(StrokeType.DIAN, p(0.682f, 0.285f), p(0.779f, 0.352f), p(0.821f, 0.424f)),
                 s(StrokeType.PIE, p(0.646f, 0.419f), p(0.663f, 0.472f), p(0.591f, 0.602f), p(0.501f, 0.711f), p(0.366f, 0.816f), p(0.175f, 0.905f)))),
             Lesson("h_597d", "好", "good", "hǎo", listOf(
-                s(StrokeType.SHU, p(0.275f, 0.109f), p(0.319f, 0.163f), p(0.211f, 0.565f), p(0.377f, 0.689f), p(0.414f, 0.749f)),
+                s(StrokeType.SHUZHE, p(0.275f, 0.109f), p(0.211f, 0.565f), p(0.377f, 0.689f), p(0.414f, 0.749f)),
                 s(StrokeType.PIE, p(0.381f, 0.336f), p(0.412f, 0.387f), p(0.378f, 0.526f), p(0.330f, 0.630f), p(0.254f, 0.718f), p(0.134f, 0.784f)),
                 s(StrokeType.HENG, p(0.058f, 0.433f), p(0.104f, 0.455f), p(0.371f, 0.390f)),
                 s(StrokeType.HENGPIE, p(0.481f, 0.238f), p(0.726f, 0.199f), p(0.753f, 0.226f), p(0.647f, 0.355f)),
-                s(StrokeType.SHU, p(0.599f, 0.361f), p(0.644f, 0.392f), p(0.671f, 0.457f), p(0.692f, 0.717f), p(0.676f, 0.789f), p(0.633f, 0.839f), p(0.538f, 0.796f)),
+                s(StrokeType.SHUGOU, p(0.599f, 0.361f), p(0.616f, 0.600f), p(0.633f, 0.839f), p(0.538f, 0.796f)),
                 s(StrokeType.HENG, p(0.438f, 0.504f), p(0.492f, 0.511f), p(0.840f, 0.462f), p(0.938f, 0.477f)))),
             Lesson("h_4f60", "你", "you", "nǐ", listOf(
                 s(StrokeType.PIE, p(0.310f, 0.086f), p(0.345f, 0.138f), p(0.296f, 0.231f), p(0.177f, 0.405f), p(0.066f, 0.521f)),
                 s(StrokeType.SHU, p(0.267f, 0.334f), p(0.277f, 0.448f), p(0.254f, 0.839f)),
                 s(StrokeType.PIE, p(0.543f, 0.070f), p(0.581f, 0.114f), p(0.570f, 0.150f), p(0.470f, 0.360f), p(0.396f, 0.458f)),
-                s(StrokeType.HENGZHE, p(0.501f, 0.359f), p(0.777f, 0.296f), p(0.808f, 0.329f), p(0.729f, 0.430f)),
-                s(StrokeType.SHU, p(0.572f, 0.427f), p(0.617f, 0.477f), p(0.612f, 0.808f), p(0.590f, 0.850f), p(0.479f, 0.796f)),
-                s(StrokeType.DIAN, p(0.444f, 0.570f), p(0.388f, 0.731f)),
-                s(StrokeType.NA, p(0.725f, 0.561f), p(0.836f, 0.668f), p(0.857f, 0.729f)))),
+                s(StrokeType.HENGPIE, p(0.501f, 0.359f), p(0.808f, 0.329f), p(0.729f, 0.430f)),
+                s(StrokeType.SHUGOU, p(0.572f, 0.427f), p(0.581f, 0.638f), p(0.590f, 0.850f), p(0.479f, 0.796f)),
+                s(StrokeType.PIE, p(0.444f, 0.570f), p(0.388f, 0.731f)),
+                s(StrokeType.DIAN, p(0.725f, 0.561f), p(0.836f, 0.668f), p(0.857f, 0.729f)))),
             Lesson("h_6211", "我", "I / me", "wǒ", listOf(
                 s(StrokeType.PIE, p(0.447f, 0.267f), p(0.383f, 0.263f), p(0.198f, 0.369f)),
                 s(StrokeType.HENG, p(0.170f, 0.484f), p(0.235f, 0.486f), p(0.656f, 0.377f), p(0.725f, 0.379f)),
-                s(StrokeType.SHU, p(0.315f, 0.336f), p(0.356f, 0.369f), p(0.353f, 0.766f), p(0.332f, 0.813f), p(0.240f, 0.769f)),
-                s(StrokeType.HENG, p(0.098f, 0.678f), p(0.159f, 0.694f), p(0.480f, 0.553f)),
+                s(StrokeType.SHUGOU, p(0.315f, 0.336f), p(0.324f, 0.575f), p(0.332f, 0.813f), p(0.240f, 0.769f)),
+                s(StrokeType.TI, p(0.098f, 0.678f), p(0.159f, 0.694f), p(0.480f, 0.553f)),
                 s(StrokeType.SHUGOU, p(0.480f, 0.091f), p(0.660f, 0.479f), p(0.839f, 0.867f), p(0.873f, 0.710f)),
                 s(StrokeType.PIE, p(0.706f, 0.477f), p(0.720f, 0.522f), p(0.648f, 0.626f), p(0.580f, 0.686f), p(0.443f, 0.750f)),
                 s(StrokeType.DIAN, p(0.642f, 0.186f), p(0.732f, 0.227f), p(0.763f, 0.260f)))),
             Lesson("h_6c34", "水", "water", "shuǐ", listOf(
-                s(StrokeType.PIE, p(0.462f, 0.084f), p(0.509f, 0.127f), p(0.495f, 0.790f), p(0.474f, 0.838f), p(0.350f, 0.783f)),
+                s(StrokeType.SHUGOU, p(0.462f, 0.084f), p(0.468f, 0.461f), p(0.474f, 0.838f), p(0.350f, 0.783f)),
                 s(StrokeType.HENGPIE, p(0.144f, 0.399f), p(0.383f, 0.396f), p(0.273f, 0.624f), p(0.183f, 0.723f), p(0.110f, 0.771f)),
                 s(StrokeType.PIE, p(0.720f, 0.213f), p(0.748f, 0.257f), p(0.576f, 0.438f)),
                 s(StrokeType.NA, p(0.526f, 0.391f), p(0.604f, 0.501f), p(0.764f, 0.655f), p(0.801f, 0.677f), p(0.967f, 0.698f)))),

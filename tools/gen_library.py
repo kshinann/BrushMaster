@@ -8,7 +8,7 @@ Usage: python3 gen_library.py <hanzi-writer-data dir> <cc-cedict dictionary.json
 """
 import json, os, struct, sys, re
 sys.path.insert(0, os.path.dirname(__file__))
-from gen_hsk import classify, build_path, norm
+from gen_hsk import classify, build_path, norm, stroke_types
 
 TYPES = ["HENG", "SHU", "PIE", "NA", "DIAN", "TI", "HENGZHE", "SHUGOU", "SHUZHE", "HENGZHEGOU", "HENGPIE"]
 
@@ -77,9 +77,8 @@ def main(data, dict_json, assets):
         d = json.load(open(os.path.join(data, f)))
         strokes = []
         ok = True
-        for m in d["medians"]:
-            raw = [norm(p) for p in m]
-            t, corner = classify(raw)
+        meds = [[norm(p) for p in m] for m in d["medians"]]
+        for raw, (t, corner) in zip(meds, stroke_types(ch, meds)):
             path = build_path(t, raw, corner)[:255]
             if len(path) < 2:
                 ok = False

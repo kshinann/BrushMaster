@@ -3,7 +3,7 @@
 Each median is converted to the app's 0..1 box (y down), simplified, and given a StrokeType
 by its shape so the app knows the ideal pressure profile.
 """
-import json, math, sys
+import json, math, os, sys
 
 
 LEVELS = [
@@ -115,6 +115,58 @@ def classify(raw):
     return {"H": "HENG", "S": "SHU", "P": "PIE", "N": "NA", "T": "TI", "L": "PIE", "U": "PIE"}[overall], None
 
 
+# ---- stroke types from cnchar (independent stroke-order database, MIT) ----
+CN_MAP = {
+    "横": "HENG", "竖": "SHU", "撇": "PIE", "捺": "NA", "点": "DIAN", "点2": "DIAN", "提": "TI",
+    "横折": "HENGZHE", "竖钩": "SHUGOU", "横折钩": "HENGZHEGOU", "横撇": "HENGPIE",
+    "竖折": "SHUZHE", "竖弯": "SHUZHE", "竖弯钩": "SHUZHE", "竖提": "SHUGOU",
+    "横钩": "HENG", "斜钩": "SHUGOU", "卧钩": "SHUGOU", "弯钩": "SHUGOU",
+    "撇折": "SHUZHE", "撇点": "SHUZHE", "横折提": "HENGZHEGOU", "横折弯": "HENGZHE",
+    "横折折": "HENGZHE", "横折折撇": "HENGZHE", "横折折折": "HENGZHE", "横折折折钩": "HENGZHEGOU",
+    "横撇弯钩": "HENGZHEGOU", "横斜钩": "HENGZHEGOU", "竖折折": "SHUZHE", "竖折撇": "SHUZHE",
+    "竖折折钩": "SHUZHE",
+}
+_CN = None
+
+
+def cn_names():
+    """Stroke names per character from cnchar, exported to JSON (env CNCHAR_NAMES)."""
+    global _CN
+    if _CN is None:
+        p = os.environ.get("CNCHAR_NAMES")
+        _CN = json.load(open(p)) if p and os.path.exists(p) else {}
+    return _CN
+
+
+def sharpest_corner(raw):
+    pts = rdp(raw, 0.03)
+    best, corner = -1.0, None
+    for i in range(1, len(pts) - 1):
+        a = math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0])
+        b = math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])
+        d = abs((b - a + math.pi) % (2 * math.pi) - math.pi)
+        if d > best:
+            best, corner = d, pts[i]
+    return corner or raw[len(raw) // 2]
+
+
+def stroke_types(ch, medians):
+    """Type + corner for each stroke: cnchar's names when available (counts must match), else geometry."""
+    names = cn_names().get(ch)
+    out = []
+    for i, raw in enumerate(medians):
+        t, corner = classify(raw)
+        if names and len(names) == len(medians):
+            alts = [CN_MAP[a] for a in names[i].split("|") if a in CN_MAP]
+            if alts and t not in alts:
+                t = alts[0]
+                corner = None
+            if t in ("HENGZHE", "SHUZHE", "HENGPIE", "HENGZHEGOU") and corner is None:
+                corner = sharpest_corner(raw)
+        out.append((t, corner))
+    return out
+
+
 def build_path(t, raw, corner):
     """Build the path so turn/hook anchors land on the vertex indices the app expects."""
     s, e = raw[0], raw[-1]
@@ -164,9 +216,8 @@ def main(DATA, OUT):
             d = json.load(open(f"{DATA}/{ch}.json"))
             strokes = []
             types = []
-            for m in d["medians"]:
-                raw = [norm(p) for p in m]
-                t, corner = classify(raw)
+            meds = [[norm(p) for p in m] for m in d["medians"]]
+            for raw, (t, corner) in zip(meds, stroke_types(ch, meds)):
                 path = build_path(t, raw, corner)
                 types.append(t)
                 strokes.append(f"s(StrokeType.{t}, " + ", ".join(fmt(p) for p in path) + ")")

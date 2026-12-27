@@ -148,7 +148,7 @@ fun SettingsScreen(store: ProgressStore, profiles: Profiles, onBack: () -> Unit,
             Text(
                 "BrushMaster works fully offline. HSK character stroke data comes from Make Me a Hanzi " +
                         "(hanzi-writer-data), derived from fonts by Arphic Technology, used under the Arphic Public License " +
-                        "(included in the app as ARPHICPL.TXT). Pinyin and meanings: CC-CEDICT, CC BY-SA 4.0 (mdbg.net).",
+                        "(included in the app as ARPHICPL.TXT). Pinyin and meanings: CC-CEDICT, CC BY-SA 4.0 (mdbg.net). Stroke types checked against cnchar (MIT). Level order: HSK 2.0 lists.",
                 fontSize = 12.sp, color = Palette.Muted
             )
             Spacer(Modifier.height(24.dp))
