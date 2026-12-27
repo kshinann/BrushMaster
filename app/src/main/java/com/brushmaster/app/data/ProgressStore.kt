@@ -272,6 +272,11 @@ class ProgressStore(
         get() = global.getBoolean("hints", true)
         set(v) { global.edit().putBoolean("hints", v).apply(); changed() }
 
+    /** Judging strictness for this learner: 1.35 relaxed, 1.0 standard, 0.8 strict (multiplies tolerances). */
+    var strictness: Float
+        get() = prefs.getFloat("strictness", 1f)
+        set(v) { prefs.edit().putFloat("strictness", v).apply(); changed() }
+
     var unlockAll: Boolean
         get() = prefs.getBoolean("unlock_all", false)
         set(v) { prefs.edit().putBoolean("unlock_all", v).apply(); changed() }

@@ -87,6 +87,17 @@ fun SettingsScreen(store: ProgressStore, profiles: Profiles, onBack: () -> Unit,
             )
 
             Spacer(Modifier.height(16.dp))
+            Text("Judging", fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Relaxed" to 1.35f, "Standard" to 1f, "Strict" to 0.8f).forEach { (label, v) ->
+                    FilterChip(selected = kotlin.math.abs(store.strictness - v) < 0.01f, onClick = { store.strictness = v },
+                        label = { Text(label) })
+                }
+            }
+            Text("How closely shape, pressure rhythm and stroke length must match the model. " +
+                    "Careless strokes or even, unvarying pressure score low in every setting.", fontSize = 12.sp, color = Palette.Muted)
+
+            Spacer(Modifier.height(16.dp))
             Text("Daily goal", fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(3, 5, 10, 20).forEach { g ->

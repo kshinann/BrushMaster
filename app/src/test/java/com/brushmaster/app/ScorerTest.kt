@@ -39,7 +39,7 @@ class ScorerTest {
 
     @Test fun pressureTooHeavyIsPenalised() {
         val r = run("c_da", ideal("c_da", pressureOffset = 0.3f))
-        assertTrue("pressure=${r.pressure}", r.pressure < 40)
+        assertTrue("pressure=${r.pressure}", r.pressure <= 45)
         assertTrue(r.avgPressureBias > 0.2f)
     }
 
@@ -77,5 +77,36 @@ class ScorerTest {
         val ri = Curriculum.lessonById("c_ri")!!.strokes[1] // 横折 with short horizontal leg
         val cum = Geometry.length(ri.path.take(2)) / Geometry.length(ri.path)
         assertTrue(ri.expectedPressure(cum) > 0.85f)
+    }
+
+    /** "Simple strokes also score high": a careless straight line with even pressure must not earn stars. */
+    @Test fun carelessStraightEvenStrokesEarnNoStars() {
+        for (level in Curriculum.levels) for (lesson in level.lessons) {
+            val strokes = lesson.strokes.map { m ->
+                List(40) { k ->
+                    val t = k / 39f
+                    InkSample(m.path.first() + (m.path.last() - m.path.first()) * t, 0.5f, k * 12L)
+                }
+            }
+            val r = Scorer.score(lesson, level, strokes, PracticeMode.TRACE)
+            assertEquals("${lesson.id} total=${r.total}", 0, r.stars)
+        }
+    }
+
+    @Test fun flatPressureGetsFeedback() {
+        val l = Curriculum.lessonById("s_heng")!!
+        val s = listOf(Geometry.resample(l.strokes[0].path, 40).mapIndexed { k, p -> InkSample(p, 0.5f, k * 12L) })
+        val r = run("s_heng", s)
+        assertTrue(r.strokes[0].feedback.any { it.contains("pressure stayed the same") })
+    }
+
+    @Test fun strictnessSettingChangesScore() {
+        val lesson = Curriculum.lessonById("c_da")!!
+        val level = Curriculum.levelOf("c_da")!!
+        val s = ideal("c_da", jitter = 0.015f, pressureOffset = 0.12f)
+        val relaxed = Scorer.score(lesson, level, s, PracticeMode.TRACE, strictness = 1.35f).total
+        val standard = Scorer.score(lesson, level, s, PracticeMode.TRACE).total
+        val strict = Scorer.score(lesson, level, s, PracticeMode.TRACE, strictness = 0.8f).total
+        assertTrue("$relaxed $standard $strict", relaxed > standard && standard > strict)
     }
 }

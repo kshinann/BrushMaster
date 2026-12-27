@@ -105,7 +105,7 @@ fun PracticeScreen(
 
     fun evaluate() {
         val strokes = session.strokes.toList()
-        val r = Scorer.score(lesson, level, strokes, mode, lenient = store.kidsMode)
+        val r = Scorer.score(lesson, level, strokes, mode, lenient = store.kidsMode, strictness = store.strictness)
         result = r
         outcome = store.record(r)
         if (strokes.isNotEmpty()) store.savePortfolio(lesson.id, strokes, r.total)
