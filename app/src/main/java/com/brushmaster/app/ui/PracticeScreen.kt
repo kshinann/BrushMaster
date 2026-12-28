@@ -232,7 +232,7 @@ fun PracticeScreen(
             Text(
                 when (src) {
                     InputSource.STYLUS -> "✒ Stylus pressure"
-                    InputSource.FINGER -> "☝ Finger (pressure estimated)"
+                    InputSource.FINGER -> "☝ Finger / rubber stylus: slow = thick, flick off = sharp tail"
                     null -> "Touch the grid to begin"
                 }, fontSize = 12.sp, color = Palette.Muted
             )

@@ -67,8 +67,9 @@ fun SettingsScreen(store: ProgressStore, profiles: Profiles, onBack: () -> Unit,
             }
             Text(
                 "Auto-detect uses real pressure when a stylus (S Pen, active pen) touches the screen and ignores " +
-                        "finger/palm touches after that. With a finger, pressure is estimated from contact size, " +
-                        "speed and the device's touch pressure.",
+                        "finger/palm touches after that. A finger or a round rubber-tip stylus reports no pressure, so the " +
+                        "app reads your movement instead: write slowly for thick ink, speed up for thinner lines, flick off " +
+                        "the paper for a sharp tail (撇, hooks), and stop before lifting for a full, pressed end.",
                 fontSize = 12.sp, color = Palette.Muted
             )
 

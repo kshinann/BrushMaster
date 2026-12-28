@@ -76,16 +76,18 @@ class PressureModel(private val cal: Calibration, private val sensitivity: Float
         var sum = 0f
         var w = 0f
         // Only trust a channel once it has shown real variation on this device.
-        if (fingerSize.spread > 2f) { sum += 0.5f * fingerSize.norm(touchSize); w += 0.5f }
+        // Contact size: a harder press flattens a fingertip or a rubber stylus tip a little.
+        if (fingerSize.spread > 1f) { sum += 0.5f * fingerSize.norm(touchSize); w += 0.5f }
         if (fingerPress.spread > 0.04f) { sum += 0.3f * fingerPress.norm(rawPressure); w += 0.3f }
-        val speedFactor = 1f - Geometry.clamp01((speed - 0.2f) / 1.6f)
-        sum += 0.4f * speedFactor; w += 0.4f
+        // Speed: like a loaded brush, slow strokes lay down more ink, fast strokes leave a thinner line.
+        val speedFactor = 1f - Geometry.clamp01((speed - 0.12f) / 1.0f)
+        sum += 0.6f * speedFactor; w += 0.6f
         val p = if (w > 0f) sum / w else 0.5f
-        return smooth(curve(p), 0.3f)
+        return smooth(curve(p), 0.35f)
     }
 
     companion object {
         /** Brush width multiplier for a pressure: never fully vanishes so light strokes stay visible. */
-        fun widthFactor(p: Float) = 0.12f + 0.88f * min(1f, max(0f, p))
+        fun widthFactor(p: Float) = 0.05f + 0.95f * min(1f, max(0f, p)).pow(1.15f)
     }
 }

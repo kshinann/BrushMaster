@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.brushmaster.app.engine.BrushDynamics
 import com.brushmaster.app.engine.InkSample
 import com.brushmaster.app.engine.InputMode
 import com.brushmaster.app.engine.InputSource
@@ -75,7 +76,10 @@ class InkSession(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (activeId < 0 || ev.getPointerId(idx) != activeId) return true
                 addSample(ev, idx, -1, sizePx)
-                if (current.size >= 3) strokes.add(current.toList())
+                if (current.size >= 3) {
+                    // Shape the stroke's start and end from how it was written (flick → sharp tail, pause → press).
+                    strokes.add(BrushDynamics.shapeEnds(current.toList(), hasRealPressure = source == InputSource.STYLUS))
+                }
                 current.clear()
                 activeId = -1
                 livePressure = 0f

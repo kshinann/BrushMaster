@@ -33,11 +33,17 @@ object BrushOutline {
         val n = samples.size
         // Lightly smoothed half-widths so the edge does not wobble with sensor noise.
         val raw = FloatArray(n) { halfWidth(samples[it], fullWidth) }
+        // Smoothed half-widths (5-tap) so the edge stays clean instead of lumpy.
         val hw = FloatArray(n) { i ->
-            val a = raw[maxOf(0, i - 1)]
-            val b = raw[i]
-            val c = raw[minOf(n - 1, i + 1)]
-            (a + 2 * b + c) / 4f
+            val w = floatArrayOf(1f, 2f, 3f, 2f, 1f)
+            var sum = 0f
+            var ws = 0f
+            for (k in -2..2) {
+                val j = i + k
+                if (j in 0 until n) { sum += raw[j] * w[k + 2]; ws += w[k + 2] }
+            }
+            // keep the very first/last widths so tapered tips stay sharp
+            if (i == 0 || i == n - 1) raw[i] else sum / ws
         }
         val speed = FloatArray(n)
         for (i in 1 until n) {
@@ -64,11 +70,12 @@ object BrushOutline {
         val outline = left + right.asReversed()
 
         // Ink pools: slow, pressed points soak more ink into the paper.
+        // (kept subtle and away from the stroke ends, so ends don't turn into round blobs)
         val pools = ArrayList<Pair<Pt, Float>>()
-        for (i in 0 until n step 2) {
-            val slow = Geometry.clamp01((0.30f - speed[i]) / 0.30f)
-            val strength = slow * (0.4f + 0.6f * samples[i].pressure)
-            if (strength > 0.15f) pools.add(samples[i].p to strength)
+        for (i in 3 until n - 3 step 3) {
+            val slow = Geometry.clamp01((0.25f - speed[i]) / 0.25f)
+            val strength = 0.5f * slow * samples[i].pressure
+            if (strength > 0.2f) pools.add(samples[i].p to strength)
         }
 
         // Dry brush: fast + light strokes leave paper showing through in thin streaks.

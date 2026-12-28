@@ -2,6 +2,12 @@
 
 Kotlin + Jetpack Compose. Min Android 8.0 (API 26), target API 35.
 
+## New in 2.4 — brush feel for finger and rubber-tip styluses
+- A rubber-tip (passive) stylus reports no pressure, so strokes came out the same width with blunt ends.
+  Now the way you write shapes the stroke: flick off at speed → sharp tapered tail; stop before lifting → full pressed end;
+  pause at the start → pressed-in head (起笔), without round blobs; speed sets thickness (slow = thick, fast = thin).
+- Wider thickness range (near-zero at tips), smoother edges, ink pools kept away from stroke ends.
+
 ## New in 2.3 — stroke check
 - Every lesson character (996) cross-checked with **cnchar**, an independent stroke-order database (MIT):
   stroke counts all match, no swapped strokes; stroke types now follow cnchar (1,133 strokes corrected, e.g. 点 that had been read as 捺).
