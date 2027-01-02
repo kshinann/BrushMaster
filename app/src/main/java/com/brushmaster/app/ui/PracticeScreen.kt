@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.brushmaster.app.data.CharacterLibrary
 import com.brushmaster.app.data.Curriculum
 import com.brushmaster.app.data.Lesson
 import com.brushmaster.app.data.ProgressStore
@@ -64,6 +66,7 @@ import com.brushmaster.app.engine.InputSource
 import com.brushmaster.app.engine.PracticeMode
 import com.brushmaster.app.engine.PressureModel
 import com.brushmaster.app.engine.Scorer
+import com.brushmaster.app.engine.ScriptStyle
 import com.brushmaster.app.engine.StrokeScore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -137,6 +140,30 @@ fun PracticeScreen(
             }) { Text("🔊", fontSize = 20.sp) }
             Stars(store.bestStars(lesson.id))
             Spacer(Modifier.width(8.dp))
+        }
+
+        // Script style: 楷书 (stroke-by-stroke) or 行书 / 草书 / 隶书 / 小篆 (trace + coverage)
+        val styles = remember(lesson.id) {
+            ScriptStyle.entries.filter { s ->
+                s == ScriptStyle.KAI || (lesson.glyph.length == 1 && s.flag in CharacterLibrary.styles(lesson.glyph[0]))
+            }
+        }
+        var style by remember(lessonId) { mutableStateOf(ScriptStyle.KAI) }
+        if (styles.size > 1 && word == null) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                styles.forEach { s ->
+                    FilterChip(selected = style == s, onClick = { style = s }, label = { Text(s.zh) })
+                }
+            }
+        }
+        if (style != ScriptStyle.KAI) {
+            StylePracticePanel(store, lesson, style)
+            CharacterCard(lesson)
+            Spacer(Modifier.height(24.dp))
+            return@Column
         }
 
         // Mode selector
@@ -257,14 +284,6 @@ fun PracticeScreen(
             activeModel?.let {
                 Text("Tip: ${it.type.tip}", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             }
-            // Example words that use this character
-            val examples = lesson.glyph.singleOrNull()?.let { com.brushmaster.app.data.CharacterLibrary.examples(it) } ?: emptyList()
-            if (examples.isNotEmpty()) {
-                Text(
-                    "Words: " + examples.joinToString("  ·  ") { "${it.text} ${it.pinyin} (${it.meaning.substringBefore(';')})" },
-                    fontSize = 12.sp, color = Palette.Muted, modifier = Modifier.padding(horizontal = 16.dp)
-                )
-            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { session.undo() }, enabled = session.strokes.isNotEmpty()) { Text("Undo") }
                 OutlinedButton(onClick = { session.clear() }, enabled = session.strokes.isNotEmpty()) { Text("Clear") }
@@ -294,6 +313,7 @@ fun PracticeScreen(
                 }
             )
         }
+        CharacterCard(lesson)
         Spacer(Modifier.height(24.dp))
     }
 }

@@ -73,6 +73,7 @@ fun LibraryScreen(store: ProgressStore, onBack: () -> Unit, onChar: (String) -> 
     store.version
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var wordGroup by remember { mutableIntStateOf(0) }
     val ready by libraryReady
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Library 字库", if (ready) "${CharacterLibrary.size} characters, all offline" else "Loading characters…", onBack = onBack)
@@ -127,17 +128,30 @@ fun LibraryScreen(store: ProgressStore, onBack: () -> Unit, onChar: (String) -> 
             }
         } else {
             OutlinedTextField(
-                value = query, onValueChange = { query = it.take(8) },
-                label = { Text("Your own word (2–4 characters)") }, singleLine = true,
+                value = query, onValueChange = { query = it.take(20) },
+                label = { Text("Search words, pinyin or meaning — or type your own word") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
             val mine = CharacterLibrary.findAll(query)
             if (mine.size >= 2) Button(onClick = { onWord(mine.take(4).joinToString("")) }, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Practise “${mine.take(4).joinToString("")}”")
             }
-            Words.groups.forEach { g ->
+            val groups = CharacterLibrary.wordGroups()
+            Text("${groups.sumOf { it.words.size }} words and idioms", fontSize = 12.sp, color = Palette.Muted,
+                modifier = Modifier.padding(horizontal = 16.dp))
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                groups.forEachIndexed { i, g ->
+                    FilterChip(selected = wordGroup == i, onClick = { wordGroup = i }, label = { Text("${g.title} (${g.words.size})") })
+                }
+            }
+            val q = query.trim()
+            // With a search, look through every group; otherwise show the chosen group.
+            val shown = if (q.isNotEmpty()) groups.map { g ->
+                g.copy(words = g.words.filter { it.text.contains(q) || it.pinyin.contains(q, true) || it.meaning.contains(q, true) })
+            }.filter { it.words.isNotEmpty() } else listOfNotNull(groups.getOrNull(wordGroup))
+            shown.forEach { g ->
                 Text(g.title, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
-                g.words.forEach { w ->
+                g.words.take(if (q.isEmpty()) 600 else 100).forEach { w ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(10.dp))
                             .background(Color.White.copy(alpha = 0.6f)).clickable { onWord(w.text) }.padding(10.dp),

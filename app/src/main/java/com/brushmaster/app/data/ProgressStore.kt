@@ -206,6 +206,27 @@ class ProgressStore(
     fun portfolioIds(): List<String> = prefs.all.keys.filter { it.startsWith("pf_best_") }.map { it.removePrefix("pf_best_") }
         .sortedByDescending { portfolioBest(it)?.time ?: 0L }
 
+    // ---------- script styles (行书, 草书, 隶书, 小篆): best score per character and style ----------
+    fun bestStyleStars(lessonId: String, style: com.brushmaster.app.engine.ScriptStyle): Int =
+        prefs.getInt("style_${style.name}_$lessonId", 0)
+
+    fun bestStyleScore(lessonId: String, style: com.brushmaster.app.engine.ScriptStyle): Int =
+        prefs.getInt("stylescore_${style.name}_$lessonId", -1)
+
+    /** Records a style practice; it counts toward the daily goal like any practice. */
+    fun recordStyle(lessonId: String, style: com.brushmaster.app.engine.ScriptStyle, score: Int, stars: Int) {
+        val e = prefs.edit()
+        if (stars > bestStyleStars(lessonId, style)) e.putInt("style_${style.name}_$lessonId", stars)
+        if (score > bestStyleScore(lessonId, style)) e.putInt("stylescore_${style.name}_$lessonId", score)
+        val day = today()
+        val daysObj = JSONObject(prefs.getString("days", null) ?: "{}")
+        daysObj.put(day.toString(), daysObj.optInt(day.toString(), 0) + 1)
+        e.putString("days", daysObj.toString())
+        if (daysObj.optInt(day.toString()) >= dailyGoal) e.putBoolean("goal_hit", true)
+        e.apply()
+        changed()
+    }
+
     // ---------- review (spaced repetition) ----------
     fun reviewDue(): List<com.brushmaster.app.engine.Review.Item> =
         com.brushmaster.app.engine.Review.due(attempts().map { it.lessonId to (it.total to it.time) }, System.currentTimeMillis())

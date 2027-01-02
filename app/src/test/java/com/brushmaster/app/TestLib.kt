@@ -12,5 +12,6 @@ object TestLib {
         if (CharacterLibrary.isLoaded) return
         CharacterLibrary.load(asset("chars.bin").readBytes(), asset("dict.tsv").readText())
         CharacterLibrary.loadLevels(asset("levels.tsv").readText(), asset("examples.tsv").readText())
+        CharacterLibrary.loadExtras(asset("charinfo.tsv").readText(), asset("styles.tsv").readText(), asset("words.tsv").readText())
     }
 }

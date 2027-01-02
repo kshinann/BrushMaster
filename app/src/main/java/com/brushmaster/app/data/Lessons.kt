@@ -120,6 +120,8 @@ data class Level(
     val intro: String = "",
     /** Group heading on the home screen, e.g. "Foundations" or "HSK 2". */
     val band: String = "Foundations",
+    /** A longer lesson: technique, common mistakes, structure, memory hints and a little history. */
+    val lesson: String = "",
 ) {
     val maxStars get() = lessons.size * 3
 }
@@ -152,12 +154,41 @@ object Curriculum {
     val levels: List<Level>
         get() = cache ?: run {
             val withIntros = (baseLevels + HskPack.levels).map { l ->
-                l.copy(intro = INTROS[l.number] ?: l.intro, band = if (l.number >= 5) "HSK 1" else "Foundations")
+                l.copy(
+                    intro = INTROS[l.number] ?: l.intro, lesson = LESSONS[l.number] ?: l.lesson,
+                    band = if (l.number >= 5) "HSK 1" else "Foundations",
+                )
             }
             val all = withIntros + CharacterLibrary.generatedLevels()
             if (CharacterLibrary.isLoaded) cache = all
             all
         }
+
+    private val LESSONS = mapOf(
+        1 to "Technique — Hold the brush upright (中锋) so the tip runs down the middle of each stroke. Every stroke has three " +
+            "parts: the entry (起笔), the travel (行笔) and the ending (收笔). Press to enter, glide lighter, then either press " +
+            "to close (横, 竖) or lift to a point (撇, 提, hooks). Common mistake: writing every stroke with the same pressure, " +
+            "which makes lines look like a pen instead of a brush. History — These eight movements come from the Eight " +
+            "Principles of Yong (永字八法), taught for over a thousand years.",
+        2 to "Technique — Keep horizontals slightly rising to the right and verticals straight. In 人 and 大 the 撇 and 捺 " +
+            "spread like two legs: the 撇 lifts to a point, the 捺 ends with a broad foot. Structure — In 二 and 三 the lines " +
+            "are different lengths: the bottom line is the longest and carries the weight. Common mistake: making all " +
+            "horizontals equal. History — Regular script (楷书), the style you practise, matured in the Tang dynasty.",
+        3 to "Structure — Enclosed characters follow 'enter the house, then close the door' (先进后关门): write the left side, " +
+            "the top-and-right turn, the inside, and the bottom line last. Technique — At each 横折 corner, pause and press " +
+            "before turning down; a rounded corner looks weak. Memory hint — 日 is the sun, 口 a mouth, 山 three peaks, " +
+            "木 a tree with branches and roots. History — Chinese writing began as pictures on oracle bones (甲骨文).",
+        4 to "Technique — 永 combines the dot, horizontal, vertical, hook, rising, short and long left-falling, and " +
+            "right-falling strokes. Write it slowly and watch the 力 meter at every change of direction. Structure — 王 " +
+            "and 天 are about spacing: three horizontals in 王 are evenly spaced, with the bottom one longest. History — " +
+            "Wang Xizhi (王羲之), the 'sage of calligraphy', is said to have practised 永 for years.",
+        5 to "Technique — Numbers use short, clear strokes; give 四, 六 and 八 clean dots and tidy corners. Structure — " +
+            "Keep each character inside the grid's centre and leave space around it. Common mistake: characters drifting " +
+            "toward one corner of the grid. History — The rice grid (米字格) was designed to help beginners balance characters.",
+        6 to "Technique — Hooks (钩) in 子, 手, 心 and 水 are short and sharp: slow down and press at the turn, then flick. " +
+            "Structure — 好 and 你 are left–right characters: keep the left part narrower. Memory hint — 好 is 女 (woman) + " +
+            "子 (child): 'good'. History — Running script (行书) is regular script written faster, with softened corners.",
+    )
 
     private val INTROS = mapOf(
         1 to "Every character is built from a handful of basic strokes. Here you learn the eight core brush movements, " +

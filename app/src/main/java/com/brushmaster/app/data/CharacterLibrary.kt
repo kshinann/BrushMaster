@@ -23,7 +23,54 @@ object CharacterLibrary {
     /** Free-practice level: forgiving, like the HSK levels. */
     val freeLevel = Level(0, "Free practice", "自由练习", shapeTolerance = 0.105f, pressureTolerance = 0.33f, lessons = emptyList())
 
-    data class LevelSpec(val number: Int, val band: String, val title: String, val subtitle: String, val intro: String, val chars: String)
+    data class LevelSpec(
+        val number: Int, val band: String, val title: String, val subtitle: String, val intro: String, val chars: String,
+        val lesson: String = "",
+    )
+
+    /** Story for a character: frequency rank, structure, its parts with meanings, and an example sentence. */
+    data class CharInfo(
+        val rank: Int, val structure: String, val parts: List<Pair<String, String>>,
+        val sentence: String, val translation: String,
+    )
+
+    private val info = HashMap<Char, CharInfo>()
+    private val styleFlags = HashMap<Char, String>()
+    private val sealForm = HashMap<Char, Char>()
+    private var wordGroupsCache: List<WordGroup> = emptyList()
+
+    fun info(c: Char): CharInfo? = info[c]
+    /** Script styles available for a character: x 行书, c 草书, l 隶书, z 小篆. */
+    fun styles(c: Char): String = styleFlags[c] ?: ""
+    /** The character form the seal font draws (seal script follows the traditional form). */
+    fun sealFormOf(c: Char): Char = sealForm[c] ?: c
+    /** About 1,000 words and idioms (HSK 1–4 words, 成语, festive phrases). */
+    fun wordGroups(): List<WordGroup> = wordGroupsCache.ifEmpty { Words.groups }
+
+    fun loadExtras(charInfoTsv: String, stylesTsv: String, wordsTsv: String) {
+        info.clear()
+        charInfoTsv.lineSequence().forEach { line ->
+            val p = line.split('\t')
+            if (p.size >= 6 && p[0].length == 1) {
+                val parts = p[3].split('|').mapNotNull { x -> x.split(':', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }
+                info[p[0][0]] = CharInfo(p[1].toIntOrNull() ?: 0, p[2], parts, p[4], p[5])
+            }
+        }
+        styleFlags.clear(); sealForm.clear()
+        stylesTsv.lineSequence().forEach { line ->
+            val p = line.split('\t')
+            if (p.size >= 2 && p[0].length == 1) {
+                styleFlags[p[0][0]] = p[1]
+                if (p.size >= 3 && p[2].length == 1) sealForm[p[0][0]] = p[2][0]
+            }
+        }
+        val groups = LinkedHashMap<String, MutableList<Word>>()
+        wordsTsv.lineSequence().forEach { line ->
+            val p = line.split('\t')
+            if (p.size >= 4) groups.getOrPut(p[0]) { mutableListOf() }.add(Word(p[1], p[2], p[3]))
+        }
+        wordGroupsCache = groups.map { (k, v) -> WordGroup(k, v) }
+    }
 
     private val specs = ArrayList<LevelSpec>()
     private val examples = HashMap<Char, List<Word>>()
@@ -40,7 +87,7 @@ object CharacterLibrary {
                 sp.number, sp.title, sp.subtitle,
                 shapeTolerance = 0.105f - 0.02f * f, pressureTolerance = 0.33f - 0.06f * f,
                 lessons = sp.chars.mapNotNull { c -> decode(c, "g_" + c.code.toString(16)) },
-                intro = sp.intro, band = sp.band,
+                intro = sp.intro, band = sp.band, lesson = sp.lesson,
             )
         }
         generated = out
@@ -54,7 +101,7 @@ object CharacterLibrary {
         specs.clear()
         levelsTsv.lineSequence().forEach { line ->
             val p = line.split('\t')
-            if (p.size >= 6) p[0].toIntOrNull()?.let { specs.add(LevelSpec(it, p[1], p[2], p[3], p[4], p[5])) }
+            if (p.size >= 6) p[0].toIntOrNull()?.let { specs.add(LevelSpec(it, p[1], p[2], p[3], p[4], p[5], p.getOrElse(6) { "" })) }
         }
         examples.clear()
         examplesTsv.lineSequence().forEach { line ->

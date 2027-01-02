@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -140,6 +142,7 @@ fun loadLibrary(context: android.content.Context) {
         val bin = context.assets.open("chars.bin").use { it.readBytes() }
         CharacterLibrary.load(bin, text("dict.tsv"))
         CharacterLibrary.loadLevels(text("levels.tsv"), text("examples.tsv"))
+        CharacterLibrary.loadExtras(text("charinfo.tsv"), text("styles.tsv"), text("words.tsv"))
     }
 }
 
@@ -270,6 +273,26 @@ private fun LevelIntro(store: ProgressStore, level: Level) {
             .border(1.dp, Palette.Gold.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(12.dp)
     ) {
         if (level.intro.isNotBlank()) Text(level.intro, fontSize = 13.sp)
+        if (level.lesson.isNotBlank()) {
+            var open by remember(level.number) { mutableStateOf(false) }
+            Text(
+                if (open) "▲ Hide lesson" else "▼ Read the lesson 课: technique, mistakes, structure, history",
+                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Palette.Seal,
+                modifier = Modifier.padding(top = 6.dp).clickable { open = !open }
+            )
+            if (open) {
+                // one paragraph per heading ("Technique —", "Structure —", "Memory hint —", "History —")
+                Regex("(?=(Technique|Structure|Memory hint|History|Common mistake) —)").split(level.lesson)
+                    .map { it.trim() }.filter { it.isNotEmpty() }
+                    .forEach { para ->
+                        val head = para.substringBefore(" —", "")
+                        Text(
+                            if (head.isNotEmpty()) "$head: " + para.substringAfter("— ") else para,
+                            fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+            }
+        }
         if (next != null) {
             val have = store.levelStars(level)
             val need = store.starsToUnlock(next)
